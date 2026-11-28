@@ -1,16 +1,18 @@
-# OS files
+# Dependencies & build output
+node_modules/
+dist/
+.agents/
+
+# Slidev / Vite cache
+.vite/
+.slidev/
+*.local
+
+# OS & editor files
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Editor / IDE
 .vscode/
 .idea/
 *.swp
-*.swo
-
-# Local previews & temporary files
-*.tmp
 *.log
-.preview/
-node_modules/
