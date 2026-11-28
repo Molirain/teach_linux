@@ -119,7 +119,7 @@ layout: two-cols-header
   <text x="140" y="67" class="mono" fill="#71717A" style="font-size: 11.5px;">/etc/nginx/nginx.conf</text>
 
   <text x="70" y="108" class="mono" fill="#18181B" style="font-size: 14px; font-weight: 700;">/var</text>
-  <text x="140" y="108" class="mono" fill="#71717A" style="font-size: 11.5px;">/var/log/syslog</text>
+  <text x="140" y="108" class="mono" fill="#71717A" style="font-size: 11.5px;">/var/log/dpkg.log</text>
 
   <text x="70" y="149" class="mono" fill="#18181B" style="font-size: 14px; font-weight: 700;">/home</text>
   <text x="140" y="149" class="mono" fill="#71717A" style="font-size: 11.5px;">/home/alice (~)</text>
@@ -140,7 +140,7 @@ layout: two-cols-header
 <ul class="dir-list">
   <li><span class="dir-key">/</span><span>整台机器的唯一顶层起点，所有绝对路径都从它开始。</span></li>
   <li><span class="dir-key">/etc</span><span>系统和服务的纯文本配置，改完行为基本都在这里找。</span></li>
-  <li><span class="dir-key">/var</span><span>运行中会不断变大的数据，查日志优先去 <code>/var/log</code>。</span></li>
+  <li><span class="dir-key">/var</span><span>运行中会不断变大的数据，应用日志放 <code>/var/log</code>（系统日志改用 <code>journalctl</code>）。</span></li>
   <li><span class="dir-key">/home</span><span>普通用户个人目录，日常写代码放这里，简写为 <code>~</code>。</span></li>
   <li><span class="dir-key">/usr</span><span>系统装好的程序和命令，Debian 里 <code>/bin</code> 也指向它。</span></li>
   <li><span class="dir-key">/tmp</span><span>临时中转目录，所有人可写，重启可能被清空。</span></li>
@@ -190,7 +190,7 @@ layout: two-cols-header
 
 ```bash
 cat /etc/os-release
-less /var/log/syslog
+less /var/log/dpkg.log
 head -n 20 /etc/nginx/nginx.conf
 tail -f /var/log/nginx/access.log
 ```
@@ -238,7 +238,7 @@ layout: default
 
   <!-- cmd1 -->
   <line x1="188" y1="58" x2="316" y2="58" stroke="#18181B" stroke-width="1.6" />
-  <text x="252" y="45" text-anchor="middle" class="mono" fill="#18181B" style="font-size: 14px; font-weight: 700;">cmd1 (grep)</text>
+  <text x="252" y="45" text-anchor="middle" class="mono" fill="#18181B" style="font-size: 14px; font-weight: 700;">cmd1 (cut)</text>
 
   <!-- Pipe -->
   <line x1="328" y1="43" x2="428" y2="43" stroke="#A81D33" stroke-width="1.7" marker-end="url(#arr-red)" />
@@ -267,14 +267,14 @@ layout: default
 - `|` 把前一条输出交给下一条处理；`>` 清空重写文件，`>>` 末尾追加；`2>&1` 把报错一并写进日志。
 
 ```bash
-# 1. 从认证日志里筛出失败登录，统计出现最多的前 5 条
-grep "Failed" /var/log/auth.log | sort | uniq -c | sort -nr | head -n 5
+# 1. 统计 Nginx 访问日志里请求最多的前 5 个 IP
+cut -d' ' -f1 /var/log/nginx/access.log | sort | uniq -c | sort -nr | head -n 5
 
-# 2. 跑脚本时把正常输出和报错一起追加到日志文件
+# 2. Debian 12+ 查 SSH 失败登录：journalctl 直接接管道
+journalctl -u ssh --no-pager | grep "Failed" | tail -n 10
+
+# 3. 跑脚本时把正常输出和报错一起追加到日志（屏蔽报错用 2>/dev/null）
 bash backup.sh >> /var/log/backup.log 2>&1
-
-# 3. 屏蔽 find 扫系统目录时的「Permission denied」刷屏
-find / -name "nginx.conf" 2>/dev/null
 ```
 
 ---
@@ -435,8 +435,8 @@ layout: default
   <li>
     <span class="pitfall-num">01</span>
     <div>
-      <div class="pitfall-title"><code>rm -rf $DIR/</code> 变量为空时变成删根目录</div>
-      <div class="pitfall-body">用通配符删文件前先 <code>ls</code> 预览命中结果；写脚本删目录必须检查变量非空，也别把 <code>./tmp</code> 敲成 <code>/ tmp</code>。</div>
+      <div class="pitfall-title"><code>rm -rf &#36;DIR/*</code> 变量为空时绕过保护删根目录</div>
+      <div class="pitfall-body">GNU <code>rm</code> 默认会拦住 <code>rm -rf /</code>，但 <code>&#36;DIR</code> 为空时 <code>&#36;DIR/*</code> 展开成 <code>/*</code> 直接绕过；通配符删除前先 <code>ls</code> 预览，脚本里务必判空或加 <code>set -u</code>。</div>
     </div>
   </li>
   <li>
