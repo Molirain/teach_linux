@@ -1,0 +1,3125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Debian Linux 基础操作实战 — 从命令行到日常运维</title>
+  <meta name="description" content="面向团队技术小例会的 Debian / Linux 基础操作入门交互式幻灯片，单文件零构建依赖，可直接部署至 Cloudflare Pages。" />
+  <style>
+    :root {
+      /* Editorial Light Bento Palette */
+      --bg-canvas: #F5F7FA;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F8FAFC;
+      --bg-code: #F6F8FB;
+      --bg-code-bar: #EEF2F7;
+      --border-card: #E2E8F0;
+      --border-strong: #CBD5E1;
+
+      /* High-Contrast Typography */
+      --text-primary: #1E293B;
+      --text-strong: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+
+      /* Debian Brand Accents */
+      --debian-red: #A81D33;
+      --debian-magenta: #D70A53;
+      --debian-soft: #FDF2F5;
+      --debian-soft-border: #F5C2D1;
+
+      /* Low-Saturation Technical Accents */
+      --accent-blue: #2563EB;
+      --accent-slate-blue: #1E5B8A;
+      --accent-blue-soft: #EFF6FF;
+      --accent-teal: #0E7490;
+      --accent-teal-soft: #ECFEFF;
+      --accent-green: #15803D;
+      --accent-green-soft: #F0FDF4;
+      --accent-amber: #B45309;
+      --accent-amber-soft: #FFFBEB;
+
+      /* Shadows */
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -6px rgba(15, 23, 42, 0.05);
+      --shadow-float: 0 10px 30px -8px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+
+      /* Fonts (System-first for zero network lag) */
+      --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
+      /* Responsive Scale tuned for 1280x720 AND 1920x1080 */
+      --pad-x: clamp(28px, 3.6vw, 68px);
+      --pad-top: clamp(20px, 2.8vh, 38px);
+      --pad-bottom: clamp(54px, 7.2vh, 74px);
+      --gap-main: clamp(10px, min(1.3vw, 1.85vh), 22px);
+      --card-pad: clamp(12px, min(1.35vw, 2.0vh), 24px);
+      --radius-lg: clamp(12px, 1.05vw, 18px);
+      --radius-md: clamp(8px, 0.7vw, 12px);
+
+      --fs-title: clamp(24px, min(2.35vw, 4.0vh), 42px);
+      --fs-subtitle: clamp(13px, min(1.12vw, 1.85vh), 18px);
+      --fs-h3: clamp(15px, min(1.28vw, 2.15vh), 21px);
+      --fs-body: clamp(13.5px, min(1.14vw, 1.92vh), 18.5px);
+      --fs-small: clamp(12px, min(0.98vw, 1.65vh), 15.5px);
+      --fs-code: clamp(12.5px, min(1.06vw, 1.82vh), 17.5px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      user-select: text;
+    }
+
+    /* Subtle editorial dot-grid backdrop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.24) 1px, transparent 1px);
+      background-size: 26px 26px;
+      opacity: 0.65;
+      z-index: 0;
+    }
+
+    /* Top Reading Progress Bar */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3.5px;
+      background: rgba(203, 213, 225, 0.55);
+      z-index: 60;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 7.69%;
+      background: linear-gradient(90deg, var(--debian-red), var(--debian-magenta));
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 0 3px 3px 0;
+    }
+
+    /* Presentation Deck */
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      padding: var(--pad-top) var(--pad-x) var(--pad-bottom);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(14px) scale(0.992);
+      transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s;
+    }
+
+    .slide.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+      transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      z-index: 2;
+    }
+
+    .slide.is-exiting-prev {
+      transform: translateY(-10px) scale(0.992);
+    }
+
+    .slide-inner {
+      width: 100%;
+      max-width: 1560px;
+      height: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-main);
+      min-height: 0;
+    }
+
+    /* Slide Header */
+    .slide-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+      padding-bottom: clamp(4px, 0.6vh, 8px);
+      border-bottom: 1px solid rgba(203, 213, 225, 0.65);
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(3px, 0.5vh, 6px);
+      min-width: 0;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: clamp(11px, min(0.88vw, 1.5vh), 13.5px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--debian-red);
+    }
+
+    .kicker-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--debian-magenta);
+      flex-shrink: 0;
+    }
+
+    .slide-title {
+      font-size: var(--fs-title);
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--text-strong);
+      letter-spacing: -0.02em;
+    }
+
+    .slide-title .accent {
+      color: var(--debian-magenta);
+    }
+
+    .slide-subtitle {
+      font-size: var(--fs-subtitle);
+      color: var(--text-secondary);
+      line-height: 1.35;
+      max-width: 52ch;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* Main Bento Layout Area */
+    .bento-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: var(--gap-main);
+    }
+
+    .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .split-55-45 { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
+    .split-45-55 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); }
+    .split-42-58 { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.28fr); }
+    .split-58-42 { grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.95fr); }
+
+    .rows-auto-1 { grid-template-rows: auto minmax(0, 1fr); }
+    .rows-1-1 { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-main);
+      min-height: 0;
+    }
+
+    /* Bento Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: var(--card-pad);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(8px, 1.15vh, 14px);
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .card-tint-debian {
+      background: linear-gradient(155deg, #FFFFFF 55%, #FFF5F8 100%);
+      border-color: var(--debian-soft-border);
+    }
+
+    .card-tint-blue {
+      background: linear-gradient(155deg, #FFFFFF 60%, #F4F9FF 100%);
+      border-color: #D6E6FA;
+    }
+
+    .card-tint-teal {
+      background: linear-gradient(155deg, #FFFFFF 60%, #F2FCFD 100%);
+      border-color: #CBEFF5;
+    }
+
+    .card-tint-amber {
+      background: linear-gradient(155deg, #FFFFFF 60%, #FFFDF5 100%);
+      border-color: #FDE68A;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .card-icon {
+      width: clamp(26px, min(2.2vw, 3.7vh), 34px);
+      height: clamp(26px, min(2.2vw, 3.7vh), 34px);
+      border-radius: 9px;
+      background: var(--debian-soft);
+      color: var(--debian-red);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: clamp(12px, min(1vw, 1.7vh), 15px);
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+      border: 1px solid rgba(215, 10, 83, 0.14);
+    }
+
+    .card-icon.blue { background: var(--accent-blue-soft); color: var(--accent-slate-blue); border-color: rgba(30, 91, 138, 0.16); }
+    .card-icon.teal { background: var(--accent-teal-soft); color: var(--accent-teal); border-color: rgba(14, 116, 144, 0.16); }
+    .card-icon.green { background: var(--accent-green-soft); color: var(--accent-green); border-color: rgba(21, 128, 61, 0.16); }
+    .card-icon.amber { background: var(--accent-amber-soft); color: var(--accent-amber); border-color: rgba(180, 83, 9, 0.18); }
+
+    .card-title {
+      font-size: var(--fs-h3);
+      font-weight: 700;
+      color: var(--text-strong);
+      line-height: 1.2;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: clamp(11px, min(0.84vw, 1.45vh), 13px);
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-card);
+    }
+
+    .badge.debian { background: var(--debian-soft); color: var(--debian-red); border-color: var(--debian-soft-border); }
+    .badge.blue { background: var(--accent-blue-soft); color: var(--accent-slate-blue); border-color: #BFDBFE; }
+    .badge.teal { background: var(--accent-teal-soft); color: var(--accent-teal); border-color: #A5F3FC; }
+    .badge.green { background: var(--accent-green-soft); color: var(--accent-green); border-color: #BBF7D0; }
+    .badge.amber { background: var(--accent-amber-soft); color: var(--accent-amber); border-color: #FDE68A; }
+
+    .card-desc {
+      font-size: var(--fs-body);
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* Inline code pill */
+    code.ic {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      background: #F1F5F9;
+      color: var(--debian-red);
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid #E2E8F0;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    code.ic.blue { color: var(--accent-slate-blue); background: #EFF6FF; border-color: #DBEAFE; }
+    code.ic.teal { color: var(--accent-teal); background: #ECFEFF; border-color: #CFFAFE; }
+
+    /* Light Code Block Card (GitHub Light / Catppuccin Latte inspired) */
+    .code-card {
+      background: var(--bg-code);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .code-card.grow {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(5px, 0.7vh, 8px) clamp(10px, 1vw, 14px);
+      background: var(--bg-code-bar);
+      border-bottom: 1px solid var(--border-card);
+      gap: 8px;
+    }
+
+    .code-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: clamp(11px, min(0.84vw, 1.42vh), 13px);
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .code-dots {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .code-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #CBD5E1;
+    }
+
+    .code-dots span:first-child { background: #E996AC; }
+    .code-dots span:nth-child(2) { background: #E5C787; }
+    .code-dots span:nth-child(3) { background: #94D2BD; }
+
+    .copy-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #FFFFFF;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: clamp(11px, min(0.8vw, 1.35vh), 12.5px);
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.16s ease;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--debian-magenta);
+      color: var(--debian-red);
+      background: var(--debian-soft);
+    }
+
+    .copy-btn.copied {
+      border-color: #86EFAC;
+      background: var(--accent-green-soft);
+      color: var(--accent-green);
+    }
+
+    .code-body {
+      padding: clamp(8px, 1.15vh, 14px) clamp(11px, 1.1vw, 16px);
+      font-family: var(--font-mono);
+      font-size: var(--fs-code);
+      line-height: 1.56;
+      color: var(--text-strong);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(2px, 0.35vh, 5px);
+    }
+
+    .cl {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      column-gap: 0.48em;
+      row-gap: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .cl-tight {
+      display: block;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Syntax Token Colors (Light Editorial Palette) */
+    .tk-p { color: var(--debian-magenta); font-weight: 700; user-select: none; margin-right: 2px; }
+    .tk-cmd { color: #0F172A; font-weight: 700; }
+    .tk-sub { color: var(--debian-red); font-weight: 700; }
+    .tk-flg { color: var(--accent-teal); font-weight: 600; }
+    .tk-arg { color: var(--accent-slate-blue); }
+    .tk-str { color: #9A3412; }
+    .tk-op { color: var(--debian-magenta); font-weight: 800; }
+    .tk-cmt { color: #64748B; font-style: italic; font-size: 0.92em; margin-left: auto; }
+    .tk-cmt-inline { color: #64748B; font-style: italic; font-size: 0.92em; }
+
+    /* Clean Key-Value / Feature Lists */
+    .kv-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(6px, 0.95vh, 11px);
+    }
+
+    .kv-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: var(--fs-body);
+      line-height: 1.42;
+      color: var(--text-secondary);
+    }
+
+    .kv-bullet {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--debian-magenta);
+      margin-top: 0.52em;
+      flex-shrink: 0;
+    }
+
+    .kv-bullet.teal { background: var(--accent-teal); }
+    .kv-bullet.blue { background: var(--accent-slate-blue); }
+    .kv-bullet.green { background: var(--accent-green); }
+
+    .kv-item strong { color: var(--text-strong); font-weight: 700; }
+
+    /* Callout Strip */
+    .callout {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: clamp(9px, 1.2vh, 14px) clamp(13px, 1.3vw, 18px);
+      border-radius: var(--radius-md);
+      background: var(--debian-soft);
+      border: 1px solid var(--debian-soft-border);
+      font-size: var(--fs-body);
+      color: var(--text-primary);
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+
+    .callout.teal { background: var(--accent-teal-soft); border-color: #A5F3FC; }
+    .callout.blue { background: var(--accent-blue-soft); border-color: #BFDBFE; }
+    .callout.amber { background: var(--accent-amber-soft); border-color: #FDE68A; }
+
+    .callout-tag {
+      font-weight: 800;
+      font-size: var(--fs-small);
+      color: #FFFFFF;
+      background: var(--debian-red);
+      padding: 2px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .callout.teal .callout-tag { background: var(--accent-teal); }
+    .callout.blue .callout-tag { background: var(--accent-slate-blue); }
+    .callout.amber .callout-tag { background: var(--accent-amber); }
+
+    /* ============================================================
+       SLIDE 1: COVER
+    ============================================================ */
+    .cover-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.88fr);
+      gap: clamp(18px, 2.2vw, 32px);
+      align-items: stretch;
+    }
+
+    .cover-main {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: clamp(18px, 1.6vw, 26px);
+      padding: clamp(26px, min(3.4vw, 4.8vh), 54px);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cover-main::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: linear-gradient(90deg, var(--debian-red), var(--debian-magenta) 60%, #3B82F6);
+    }
+
+    .cover-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+
+    .cover-hero {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(12px, 1.8vh, 22px);
+      margin: auto 0;
+    }
+
+    .cover-h1 {
+      font-size: clamp(34px, min(4.2vw, 6.8vh), 68px);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--text-strong);
+    }
+
+    .cover-h1 .highlight {
+      color: var(--debian-magenta);
+    }
+
+    .cover-sub {
+      font-size: clamp(17px, min(1.6vw, 2.7vh), 26px);
+      color: var(--text-secondary);
+      font-weight: 500;
+      line-height: 1.45;
+      max-width: 34ch;
+    }
+
+    .cover-footer-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: clamp(12px, 1.8vh, 20px);
+      border-top: 1px solid var(--border-card);
+      flex-wrap: wrap;
+    }
+
+    .meta-group {
+      display: flex;
+      gap: clamp(16px, 2vw, 32px);
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .meta-label {
+      font-size: clamp(11px, 0.8vw, 12.5px);
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .meta-val {
+      font-size: var(--fs-small);
+      color: var(--text-strong);
+      font-weight: 700;
+    }
+
+    .cover-side {
+      display: grid;
+      grid-template-rows: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: var(--gap-main);
+      min-height: 0;
+    }
+
+    .cover-visual-card {
+      background: linear-gradient(145deg, #FFFFFF 40%, #FFF1F5 100%);
+      border: 1px solid var(--debian-soft-border);
+      border-radius: clamp(18px, 1.6vw, 26px);
+      padding: clamp(18px, 2.2vh, 30px);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cover-roadmap-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: clamp(16px, 1.4vw, 22px);
+      padding: clamp(16px, min(1.8vw, 2.4vh), 26px);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(8px, 1.2vh, 14px);
+    }
+
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(7px, 1vh, 12px);
+    }
+
+    .roadmap-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: clamp(7px, 1vh, 11px) clamp(10px, 1vw, 13px);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-card);
+      font-size: var(--fs-small);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .roadmap-num {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      font-weight: 800;
+      color: var(--debian-magenta);
+    }
+
+    /* ============================================================
+       SLIDE 3: DIRECTORY TREE
+    ============================================================ */
+    .dir-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, min(1vw, 1.4vh), 14px);
+      min-height: 0;
+    }
+
+    .dir-mini {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: clamp(10px, min(1.15vw, 1.65vh), 18px);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      min-height: 0;
+    }
+
+    .dir-mini-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dir-path {
+      font-family: var(--font-mono);
+      font-size: clamp(15px, min(1.3vw, 2.2vh), 21px);
+      font-weight: 800;
+      color: var(--debian-red);
+    }
+
+    .dir-path.blue { color: var(--accent-slate-blue); }
+    .dir-path.teal { color: var(--accent-teal); }
+
+    .dir-example {
+      font-family: var(--font-mono);
+      font-size: clamp(11px, min(0.86vw, 1.45vh), 13.5px);
+      color: var(--accent-slate-blue);
+      background: var(--bg-code);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-card);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ============================================================
+       SLIDE 7: PERMISSION BREAKDOWN
+    ============================================================ */
+    .perm-stage {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: clamp(12px, min(1.4vw, 2.0vh), 22px) clamp(16px, 2vw, 28px);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(14px, 2vw, 32px);
+      flex-shrink: 0;
+    }
+
+    .perm-svg-wrap {
+      flex: 1.45;
+      min-width: 0;
+    }
+
+    .perm-legend {
+      flex: 0.72;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(6px, 0.9vh, 10px);
+      padding-left: clamp(14px, 1.6vw, 24px);
+      border-left: 1px dashed var(--border-strong);
+    }
+
+    .perm-val-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: var(--fs-small);
+      color: var(--text-secondary);
+    }
+
+    .perm-bit-pill {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 6px;
+      min-width: 58px;
+      text-align: center;
+      font-size: var(--fs-small);
+    }
+
+    /* ============================================================
+       SLIDE 8: APT STEPPER
+    ============================================================ */
+    .apt-flow-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: clamp(12px, min(1.4vw, 1.9vh), 20px) clamp(16px, 1.8vw, 26px);
+      box-shadow: var(--shadow-card);
+      flex-shrink: 0;
+    }
+
+    .apt-steps {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(4px, 0.6vw, 10px);
+    }
+
+    .apt-step {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: clamp(9px, 1.2vh, 14px) clamp(10px, 1.1vw, 15px);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .apt-step.accent {
+      background: var(--debian-soft);
+      border-color: var(--debian-soft-border);
+    }
+
+    .apt-step-cmd {
+      font-family: var(--font-mono);
+      font-size: clamp(13px, min(1.1vw, 1.85vh), 18px);
+      font-weight: 800;
+      color: var(--text-strong);
+    }
+
+    .apt-step.accent .apt-step-cmd { color: var(--debian-red); }
+
+    .apt-step-desc {
+      font-size: var(--fs-small);
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .apt-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--debian-magenta);
+    }
+
+    /* ============================================================
+       SLIDE 12: CHEAT SHEET GRID
+    ============================================================ */
+    .cheat-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: clamp(9px, min(1.1vw, 1.5vh), 16px);
+    }
+
+    .cheat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: clamp(10px, min(1.15vw, 1.65vh), 18px);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(6px, 0.85vh, 10px);
+      min-height: 0;
+    }
+
+    .cheat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: clamp(5px, 0.65vh, 8px);
+      border-bottom: 1px solid var(--border-card);
+      flex-shrink: 0;
+    }
+
+    .cheat-title {
+      font-size: clamp(13.5px, min(1.12vw, 1.9vh), 17.5px);
+      font-weight: 800;
+      color: var(--text-strong);
+    }
+
+    .cheat-rows {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      gap: clamp(4px, 0.55vh, 7px);
+      min-height: 0;
+    }
+
+    .cheat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: clamp(11.5px, min(0.92vw, 1.55vh), 14.5px);
+    }
+
+    .cheat-chip {
+      appearance: none;
+      font-family: var(--font-mono);
+      font-size: clamp(11.5px, min(0.92vw, 1.56vh), 14.5px);
+      font-weight: 700;
+      color: var(--accent-slate-blue);
+      background: var(--bg-code);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 2px 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .cheat-chip:hover {
+      border-color: var(--debian-magenta);
+      color: var(--debian-red);
+      background: var(--debian-soft);
+    }
+
+    .cheat-chip.copied {
+      background: var(--accent-green-soft);
+      border-color: #86EFAC;
+      color: var(--accent-green);
+    }
+
+    .cheat-note {
+      color: var(--text-secondary);
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ============================================================
+       SLIDE 13: CLOSING / LIVE DEMO
+    ============================================================ */
+    .demo-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: clamp(9px, 1.25vh, 15px) clamp(12px, 1.2vw, 16px);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-card);
+    }
+
+    .demo-num {
+      width: clamp(24px, min(2vw, 3.2vh), 30px);
+      height: clamp(24px, min(2vw, 3.2vh), 30px);
+      border-radius: 8px;
+      background: var(--debian-magenta);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: var(--fs-small);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .action-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #FFFFFF;
+      color: var(--text-strong);
+      font-family: var(--font-sans);
+      font-size: var(--fs-small);
+      font-weight: 700;
+      padding: clamp(7px, 1vh, 11px) clamp(14px, 1.4vw, 20px);
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.16s ease;
+    }
+
+    .action-btn.primary {
+      background: var(--debian-red);
+      border-color: var(--debian-red);
+      color: #FFFFFF;
+    }
+
+    .action-btn.primary:hover {
+      background: var(--debian-magenta);
+      border-color: var(--debian-magenta);
+    }
+
+    .action-btn:hover {
+      border-color: var(--debian-magenta);
+      color: var(--debian-red);
+    }
+
+    .action-btn.primary:hover {
+      color: #FFFFFF;
+    }
+
+    /* ============================================================
+       BOTTOM NAVIGATION HUD
+    ============================================================ */
+    .hud {
+      position: fixed;
+      left: var(--pad-x);
+      right: var(--pad-x);
+      bottom: clamp(10px, 1.5vh, 18px);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-inner {
+      width: 100%;
+      max-width: 1560px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hud-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-card);
+      border-radius: 999px;
+      padding: 4px 6px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      pointer-events: auto;
+    }
+
+    .hud-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 2px 10px 2px 8px;
+      font-size: clamp(11.5px, 0.85vw, 13px);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .hud-brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--debian-magenta);
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: clamp(11.5px, 0.85vw, 13px);
+      font-weight: 600;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: var(--debian-soft);
+      color: var(--debian-red);
+    }
+
+    .hud-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .hud-btn.icon-only {
+      width: 28px;
+      padding: 0;
+    }
+
+    .hud-counter {
+      font-family: var(--font-mono);
+      font-size: clamp(12px, 0.88vw, 13.5px);
+      font-weight: 800;
+      color: var(--text-strong);
+      padding: 0 8px;
+      font-variant-numeric: tabular-nums;
+      min-width: 58px;
+      text-align: center;
+    }
+
+    .hud-kbd {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 16px;
+      background: var(--border-card);
+    }
+
+    /* ============================================================
+       OVERVIEW MODAL (DIRECTORY JUMP)
+    ============================================================ */
+    .overview-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(241, 245, 249, 0.88);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(20px, 3vw, 48px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+    }
+
+    .overview-overlay.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.22s ease, visibility 0s linear 0s;
+    }
+
+    .overview-panel {
+      width: 100%;
+      max-width: 1220px;
+      max-height: 88dvh;
+      background: #FFFFFF;
+      border: 1px solid var(--border-card);
+      border-radius: 22px;
+      box-shadow: var(--shadow-float);
+      padding: clamp(18px, 2.2vw, 30px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    .overview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-card);
+    }
+
+    .overview-title {
+      font-size: clamp(18px, 1.5vw, 24px);
+      font-weight: 800;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 11px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+
+    .ov-card {
+      appearance: none;
+      text-align: left;
+      background: var(--bg-subtle);
+      border: 1.5px solid var(--border-card);
+      border-radius: 13px;
+      padding: 13px 15px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: all 0.16s ease;
+      font-family: var(--font-sans);
+    }
+
+    .ov-card:hover {
+      background: #FFFFFF;
+      border-color: var(--debian-magenta);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card);
+    }
+
+    .ov-card.is-current {
+      background: var(--debian-soft);
+      border-color: var(--debian-magenta);
+    }
+
+    .ov-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--debian-red);
+      font-family: var(--font-mono);
+    }
+
+    .ov-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-strong);
+      line-height: 1.3;
+    }
+
+    .ov-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    /* Toast feedback */
+    .toast {
+      position: fixed;
+      top: 18px;
+      right: var(--pad-x);
+      z-index: 120;
+      background: #FFFFFF;
+      color: var(--accent-green);
+      border: 1px solid #86EFAC;
+      box-shadow: var(--shadow-float);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive adjustments for smaller widths */
+    @media (max-width: 980px) {
+      .cover-grid,
+      .cols-2,
+      .cols-3,
+      .split-55-45,
+      .split-45-55,
+      .split-42-58,
+      .split-58-42 {
+        grid-template-columns: 1fr;
+      }
+      .cheat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+      .slide-subtitle { display: none; }
+      .hud-brand-text, .hud-kbd { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .slide, .progress-fill, .overview-overlay, .toast {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track" aria-hidden="true">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">已复制到剪贴板</div>
+
+  <main class="deck" id="deck" aria-label="Debian Linux 基础操作入门幻灯片">
+
+    <!-- ============================================================
+         SLIDE 1: COVER
+    ============================================================ -->
+    <section class="slide is-active" data-title="封面：Debian Linux 基础操作实战" data-section="开场" data-summary="从命令行到日常运维的入门指南">
+      <div class="slide-inner">
+        <div class="cover-grid">
+          <div class="cover-main">
+            <div class="cover-pills">
+              <span class="badge debian">技术小例会 · 内部分享</span>
+              <span class="badge blue">Debian 12 / 13</span>
+              <span class="badge teal">Linux 命令行实战</span>
+            </div>
+
+            <div class="cover-hero">
+              <h1 class="cover-h1">
+                <span class="highlight">Debian</span> Linux<br />
+                基础操作实战
+              </h1>
+              <p class="cover-sub">
+                从命令行到日常运维 — 建立清晰的文件、管道、权限、软件与服务排障心智模型
+              </p>
+            </div>
+
+            <div class="cover-footer-meta">
+              <div class="meta-group">
+                <div class="meta-item">
+                  <span class="meta-label">适用对象</span>
+                  <span class="meta-val">研发 / 测试 / 运维新人</span>
+                </div>
+                <div class="meta-item">
+                  <span class="meta-label">内容结构</span>
+                  <span class="meta-val">13 页实战 + 速查表 + Demo</span>
+                </div>
+                <div class="meta-item">
+                  <span class="meta-label">快捷键</span>
+                  <span class="meta-val">← / → 翻页 · O 目录 · F 全屏</span>
+                </div>
+              </div>
+              <button class="action-btn primary" type="button" data-goto="2">开始演示 →</button>
+            </div>
+          </div>
+
+          <div class="cover-side">
+            <div class="cover-visual-card" aria-label="Debian 旋涡视觉徽记">
+              <svg viewBox="0 0 360 260" width="100%" height="100%" style="max-height: 240px;" role="img" aria-label="Debian 风格几何旋涡与命令行提示符">
+                <defs>
+                  <linearGradient id="debGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#D70A53" />
+                    <stop offset="100%" stop-color="#A81D33" />
+                  </linearGradient>
+                  <linearGradient id="softRing" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FCE7EE" />
+                    <stop offset="100%" stop-color="#EFF6FF" />
+                  </linearGradient>
+                </defs>
+                <!-- Soft editorial concentric rings -->
+                <circle cx="180" cy="126" r="108" fill="url(#softRing)" stroke="#F5C2D1" stroke-width="1.2" stroke-dasharray="5 5" />
+                <circle cx="180" cy="126" r="82" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+                <!-- Stylized Debian-inspired spiral -->
+                <path d="M188 188 C144 188 118 156 121 118 C124 80 156 58 191 61 C224 64 244 89 240 120 C237 146 216 162 192 160 C171 158 157 143 159 124 C161 107 175 97 190 99 C202 101 210 110 208 121 C206 130 198 135 190 134 C184 133 180 128 181 122"
+                      fill="none" stroke="url(#debGrad)" stroke-width="11" stroke-linecap="round" />
+                <!-- Subtle floating command pills -->
+                <g transform="translate(22, 24)">
+                  <rect width="104" height="28" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+                  <text x="12" y="18" font-family="monospace" font-size="12" font-weight="700" fill="#D70A53">$</text>
+                  <text x="24" y="18" font-family="monospace" font-size="12" font-weight="700" fill="#0F172A">apt update</text>
+                </g>
+                <g transform="translate(232, 198)">
+                  <rect width="108" height="28" rx="8" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.2" />
+                  <text x="12" y="18" font-family="monospace" font-size="12" font-weight="700" fill="#0E7490">ss</text>
+                  <text x="32" y="18" font-family="monospace" font-size="12" font-weight="700" fill="#1E5B8A">-tulpn</text>
+                </g>
+                <g transform="translate(242, 34)">
+                  <rect width="98" height="28" rx="8" fill="#FFFFFF" stroke="#A5F3FC" stroke-width="1.2" />
+                  <text x="12" y="18" font-family="monospace" font-size="11.5" font-weight="700" fill="#1E293B">-rwxr-xr--</text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="cover-roadmap-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:var(--fs-h3);font-weight:800;color:var(--text-strong);">今天聊什么？</span>
+                <span class="badge">4 大模块</span>
+              </div>
+              <div class="roadmap-grid">
+                <div class="roadmap-chip"><span class="roadmap-num">01</span>系统与目录结构</div>
+                <div class="roadmap-chip"><span class="roadmap-num">02</span>文件、检索与管道</div>
+                <div class="roadmap-chip"><span class="roadmap-num">03</span>权限、APT 与服务</div>
+                <div class="roadmap-chip"><span class="roadmap-num">04</span>网络排障与避坑</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 2: WHY DEBIAN
+    ============================================================ -->
+    <section class="slide" data-title="为什么选择 Debian" data-section="认识 Debian" data-summary="稳定性、开源纯粹性、包生态与发行版系谱">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>02 · 认识 Debian</span>
+            <h2 class="slide-title">为什么是 <span class="accent">Debian</span>？</h2>
+          </div>
+          <p class="slide-subtitle">诞生于 1993 年的「通用操作系统」，也是 Linux 世界最具影响力的发行版基石</p>
+        </header>
+
+        <div class="bento-body rows-auto-1">
+          <!-- Top 3 Pillars -->
+          <div class="bento-body cols-3" style="flex:none;">
+            <article class="card card-tint-debian">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon">稳</span>
+                  <h3 class="card-title">磐石般的稳定性</h3>
+                </div>
+                <span class="badge debian">Stable 哲学</span>
+              </div>
+              <p class="card-desc">
+                Stable 分支历经数月冻结测试才发布；生命周期内<strong>只合入安全与关键修复</strong>，不随意引入破坏性升级，服务器可连续稳定运行数年。
+              </p>
+            </article>
+
+            <article class="card card-tint-blue">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon blue">纯</span>
+                  <h3 class="card-title">社区驱动与极简纯粹</h3>
+                </div>
+                <span class="badge blue">DFSG 规范</span>
+              </div>
+              <p class="card-desc">
+                不受单一商业公司控制，严格遵循《Debian 自由软件指导方针》。默认安装精简干净、无多余预装，非常适合作为生产环境与 Docker 基础镜像。
+              </p>
+            </article>
+
+            <article class="card card-tint-teal">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon teal">全</span>
+                  <h3 class="card-title">庞大且成熟的包生态</h3>
+                </div>
+                <span class="badge teal">60,000+ 软件包</span>
+              </div>
+              <p class="card-desc">
+                官方仓库收录超六万个预编译 <code class="ic teal">.deb</code> 软件包，搭配 <code class="ic">apt</code> 依赖解析工具，一行命令完成安装与安全更新。
+              </p>
+            </article>
+          </div>
+
+          <!-- Bottom Lineage Diagram Card -->
+          <div class="card" style="justify-content: space-between;">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon">系</span>
+                <h3 class="card-title">常见 Linux 发行版系谱简图</h3>
+              </div>
+              <span class="badge">学会 Debian ≈ 掌握半壁江山</span>
+            </div>
+
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;">
+              <svg viewBox="0 0 1120 235" width="100%" height="100%" style="max-height: 240px;" role="img" aria-label="Debian 系谱与主流 Linux 发行版分支图">
+                <!-- Left Main Tree: Debian Family -->
+                <!-- Connector lines -->
+                <path d="M180 118 H260 M260 44 V192 M260 44 H325 M260 94 H325 M260 144 H325 M260 192 H325"
+                      fill="none" stroke="#CBD5E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M485 44 H555 M555 24 V66 M555 24 H605 M555 66 H605"
+                      fill="none" stroke="#CBD5E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+                <!-- Root Node: Debian -->
+                <rect x="18" y="82" width="162" height="72" rx="14" fill="#FDF2F5" stroke="#D70A53" stroke-width="2.2" />
+                <text x="99" y="114" text-anchor="middle" font-size="20" font-weight="800" fill="#A81D33">Debian</text>
+                <text x="99" y="137" text-anchor="middle" font-size="12.5" font-weight="600" fill="#64748B">1993 · .deb / apt</text>
+
+                <!-- Level 1 Derivatives -->
+                <rect x="325" y="20" width="160" height="48" rx="11" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.6" />
+                <text x="405" y="42" text-anchor="middle" font-size="16" font-weight="700" fill="#1E3A8A">Ubuntu</text>
+                <text x="405" y="59" text-anchor="middle" font-size="11.5" fill="#475569">云主机 / 开发者热门</text>
+
+                <rect x="325" y="76" width="160" height="38" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+                <text x="405" y="100" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E293B">Raspberry Pi OS</text>
+
+                <rect x="325" y="125" width="160" height="38" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+                <text x="405" y="149" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E293B">Kali Linux</text>
+
+                <rect x="325" y="173" width="160" height="38" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+                <text x="405" y="197" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E293B">Proxmox VE</text>
+
+                <!-- Level 2 Ubuntu Derivatives -->
+                <rect x="605" y="6" width="142" height="36" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" />
+                <text x="676" y="29" text-anchor="middle" font-size="13.5" font-weight="700" fill="#334155">Linux Mint</text>
+
+                <rect x="605" y="48" width="142" height="36" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" />
+                <text x="676" y="71" text-anchor="middle" font-size="13.5" font-weight="700" fill="#334155">Pop!_OS</text>
+
+                <!-- Annotations on middle-right -->
+                <rect x="506" y="104" width="262" height="106" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.3" />
+                <text x="522" y="129" font-size="13" font-weight="800" fill="#A81D33">为什么学 Debian 收益最高？</text>
+                <text x="522" y="153" font-size="12.5" fill="#475569">• Ubuntu / Kali / 树莓派命令几乎一致</text>
+                <text x="522" y="174" font-size="12.5" fill="#475569">• Docker 官方语言镜像大多基于 Debian</text>
+                <text x="522" y="195" font-size="12.5" fill="#475569">• 目录、systemd、apt 逻辑高度统一</text>
+
+                <!-- Divider -->
+                <line x1="788" y1="16" x2="788" y2="218" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="5 5" />
+
+                <!-- Right: Other Major Families for Context -->
+                <text x="812" y="34" font-size="13.5" font-weight="800" fill="#64748B">其它主流分支（横向对照）</text>
+
+                <rect x="812" y="50" width="286" height="48" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+                <text x="828" y="72" font-size="14.5" font-weight="800" fill="#0F172A">RHEL / Rocky / Fedora</text>
+                <text x="828" y="90" font-size="12" fill="#0E7490" font-family="monospace">.rpm  ·  dnf / yum（企业级传统）</text>
+
+                <rect x="812" y="110" width="286" height="48" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+                <text x="828" y="132" font-size="14.5" font-weight="800" fill="#0F172A">Arch Linux / Manjaro</text>
+                <text x="828" y="150" font-size="12" fill="#1E5B8A" font-family="monospace">滚动更新 · pacman（极客与 Wiki 强）</text>
+
+                <rect x="812" y="170" width="286" height="44" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+                <text x="828" y="190" font-size="14" font-weight="800" fill="#0F172A">Alpine Linux</text>
+                <text x="828" y="206" font-size="12" fill="#64748B" font-family="monospace">musl + apk（极致轻量化容器镜像）</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 3: EVERYTHING IS A FILE & DIRECTORY STRUCTURE
+    ============================================================ -->
+    <section class="slide" data-title="一切皆文件 & 目录结构" data-section="核心概念" data-summary="一棵倒置目录树理解 /、/home、/etc、/var、/usr、/tmp">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>03 · 核心哲学与目录树</span>
+            <h2 class="slide-title">一切皆文件 &amp; <span class="accent">Linux 目录结构</span></h2>
+          </div>
+          <p class="slide-subtitle">没有 C 盘 / D 盘概念，所有硬盘、设备、配置与进程都挂载在同一棵根目录树下</p>
+        </header>
+
+        <div class="bento-body split-42-58">
+          <!-- Left: Pure Inline SVG Directory Tree -->
+          <div class="card card-tint-debian" style="justify-content: space-between;">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon">/</span>
+                <h3 class="card-title">文件系统倒置树</h3>
+              </div>
+              <span class="badge debian">FHS 标准</span>
+            </div>
+
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;">
+              <svg viewBox="0 0 380 390" width="100%" height="100%" style="max-height: 410px;" role="img" aria-label="Linux 根目录结构树状图">
+                <!-- Vertical Spine -->
+                <path d="M62 56 V354" stroke="#CBD5E1" stroke-width="2.4" stroke-linecap="round" />
+                <!-- Horizontal Branches -->
+                <path d="M62 94 H110 M62 146 H110 M62 198 H110 M62 250 H110 M62 302 H110 M62 354 H110"
+                      stroke="#CBD5E1" stroke-width="2.4" stroke-linecap="round" />
+
+                <!-- Root Node -->
+                <rect x="24" y="14" width="166" height="44" rx="11" fill="#A81D33" />
+                <text x="44" y="42" font-family="monospace" font-size="20" font-weight="800" fill="#FFFFFF">/</text>
+                <text x="70" y="41" font-size="14" font-weight="700" fill="#FCE7EE">根目录 (Root)</text>
+
+                <!-- /home -->
+                <rect x="110" y="74" width="246" height="40" rx="10" fill="#FFFFFF" stroke="#F5C2D1" stroke-width="1.6" />
+                <text x="126" y="99" font-family="monospace" font-size="15.5" font-weight="800" fill="#D70A53">/home</text>
+                <text x="200" y="99" font-size="13" fill="#475569">普通用户个人目录 (~)</text>
+
+                <!-- /etc -->
+                <rect x="110" y="126" width="246" height="40" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.6" />
+                <text x="126" y="151" font-family="monospace" font-size="15.5" font-weight="800" fill="#1E5B8A">/etc</text>
+                <text x="200" y="151" font-size="13" fill="#475569">系统与服务配置文件</text>
+
+                <!-- /var -->
+                <rect x="110" y="178" width="246" height="40" rx="10" fill="#FFFFFF" stroke="#A5F3FC" stroke-width="1.6" />
+                <text x="126" y="203" font-family="monospace" font-size="15.5" font-weight="800" fill="#0E7490">/var</text>
+                <text x="200" y="203" font-size="13" fill="#475569">日志、缓存、运行数据</text>
+
+                <!-- /usr -->
+                <rect x="110" y="230" width="246" height="40" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+                <text x="126" y="255" font-family="monospace" font-size="15.5" font-weight="800" fill="#0F172A">/usr</text>
+                <text x="200" y="255" font-size="13" fill="#475569">系统软件、命令与库文件</text>
+
+                <!-- /tmp -->
+                <rect x="110" y="282" width="246" height="40" rx="10" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.6" />
+                <text x="126" y="307" font-family="monospace" font-size="15.5" font-weight="800" fill="#B45309">/tmp</text>
+                <text x="200" y="307" font-size="13" fill="#475569">临时文件（重启清空）</text>
+
+                <!-- Special pseudo-files -->
+                <rect x="110" y="334" width="246" height="40" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="4 3" />
+                <text x="126" y="359" font-family="monospace" font-size="13.5" font-weight="700" fill="#64748B">/dev · /proc</text>
+                <text x="234" y="359" font-size="12.5" fill="#64748B">设备与内核映射</text>
+              </svg>
+            </div>
+
+            <div class="callout" style="padding:8px 12px;font-size:var(--fs-small);">
+              <span class="callout-tag">心智模型</span>
+              <span>硬盘 <code class="ic blue">/dev/sda</code>、CPU 信息 <code class="ic blue">/proc/cpuinfo</code> 都能像普通文本一样被读写。</span>
+            </div>
+          </div>
+
+          <!-- Right: 6 Core Directory Cards -->
+          <div class="dir-cards-grid">
+            <div class="dir-mini">
+              <div class="dir-mini-top">
+                <span class="dir-path">/</span>
+                <span class="badge debian">唯一顶层</span>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);">整套操作系统的绝对起点，所有绝对路径都以 <code class="ic">/</code> 开头。</p>
+              <div class="dir-example">挂载点：/  /boot  /mnt</div>
+            </div>
+
+            <div class="dir-mini">
+              <div class="dir-mini-top">
+                <span class="dir-path">/home</span>
+                <span class="badge debian">个人空间</span>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);">每个普通用户拥有独立文件夹，日常开发优先在此操作；简写为 <code class="ic">~</code>。</p>
+              <div class="dir-example">/home/alice/.bashrc</div>
+            </div>
+
+            <div class="dir-mini">
+              <div class="dir-mini-top">
+                <span class="dir-path blue">/etc</span>
+                <span class="badge blue">配置大本营</span>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);">几乎所有系统与软件配置均为纯文本，排障和调优最常光顾的目录。</p>
+              <div class="dir-example">/etc/ssh/sshd_config · /etc/nginx/</div>
+            </div>
+
+            <div class="dir-mini">
+              <div class="dir-mini-top">
+                <span class="dir-path teal">/var</span>
+                <span class="badge teal">动态数据</span>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);">存放持续增长的数据，尤其是系统与应用日志；磁盘告警重点排查对象。</p>
+              <div class="dir-example">/var/log/syslog · /var/www/html</div>
+            </div>
+
+            <div class="dir-mini">
+              <div class="dir-mini-top">
+                <span class="dir-path" style="color:var(--text-strong);">/usr</span>
+                <span class="badge">程序与库</span>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);">Unix System Resources：由 <code class="ic">apt</code> 安装的程序、命令与共享库所在（Debian 中 <code class="ic">/bin</code> 指向 <code class="ic">/usr/bin</code>）。</p>
+              <div class="dir-example">/usr/bin/python3 · /usr/local/bin</div>
+            </div>
+
+            <div class="dir-mini">
+              <div class="dir-mini-top">
+                <span class="dir-path" style="color:var(--accent-amber);">/tmp</span>
+                <span class="badge amber">临时中转</span>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);">下载测试包、解压临时文件的好去处，所有用户可写，<strong>勿存重要资料</strong>。</p>
+              <div class="dir-example">/tmp/release-test.tar.gz</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 4: NAVIGATION & FILE OPERATIONS
+    ============================================================ -->
+    <section class="slide" data-title="目录导航与文件操作" data-section="高频基础" data-summary="pwd、ls -la、cd、mkdir、cp、mv、rm 常用组合">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>04 · 高频日常操作</span>
+            <h2 class="slide-title">目录导航与<span class="accent">文件操作</span></h2>
+          </div>
+          <p class="slide-subtitle">先看清自己在哪（pwd / ls），再放心移动、复制与清理文件</p>
+        </header>
+
+        <div class="bento-body cols-2">
+          <!-- Left Column: Navigation & Inspection -->
+          <div class="stack">
+            <article class="card" style="flex:1;">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon blue">探</span>
+                  <h3 class="card-title">定位与目录切换</h3>
+                </div>
+                <span class="badge blue">pwd · ls · cd</span>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>导航三板斧</span>
+                  <button class="copy-btn" type="button" data-copy="pwd&#10;ls -lah&#10;cd /var/log&#10;cd -&#10;cd ~">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">pwd</span><span class="tk-cmt"># 打印当前绝对路径</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ls</span><span class="tk-flg">-lah</span><span class="tk-cmt"># 详细列表 + 隐藏文件 + 人类可读大小</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">cd</span><span class="tk-arg">/var/log</span><span class="tk-cmt"># 进入指定目录</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">cd</span><span class="tk-flg">-</span><span class="tk-cmt"># 一键跳回上一次所在目录（神器）</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">cd</span><span class="tk-arg">~</span><span class="tk-cmt"># 快速返回个人家目录</span></div>
+                </div>
+              </div>
+
+              <ul class="kv-list">
+                <li class="kv-item"><span class="kv-bullet blue"></span><span><code class="ic blue">.</code> 表示当前目录，<code class="ic blue">..</code> 表示上一级目录；以 <code class="ic">.</code> 开头的文件默认隐藏（如 <code class="ic">.gitignore</code>）。</span></li>
+                <li class="kv-item"><span class="kv-bullet blue"></span><span>善用 <strong>Tab 键自动补全</strong>路径与文件名，既提速又能避免手误拼错。</span></li>
+              </ul>
+            </article>
+          </div>
+
+          <!-- Right Column: Create / Copy / Move / Remove -->
+          <div class="stack">
+            <article class="card" style="flex:1.15;">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon">改</span>
+                  <h3 class="card-title">创建、复制、移动与重命名</h3>
+                </div>
+                <span class="badge">mkdir · cp · mv</span>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>文件增改组合</span>
+                  <button class="copy-btn" type="button" data-copy="mkdir -p project/src/utils&#10;cp config.yaml config.yaml.bak&#10;cp -r ./src ./src_backup&#10;mv old.log archive.log&#10;mv archive.log /tmp/">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">mkdir</span><span class="tk-flg">-p</span><span class="tk-arg">project/src/utils</span><span class="tk-cmt"># 递归创建多级目录</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">cp</span><span class="tk-arg">config.yaml config.yaml.bak</span><span class="tk-cmt"># 备份单个文件</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">cp</span><span class="tk-flg">-r</span><span class="tk-arg">./src ./src_backup</span><span class="tk-cmt"># 递归复制整个目录</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">mv</span><span class="tk-arg">old.log archive.log</span><span class="tk-cmt"># 同目录 mv 即重命名</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">mv</span><span class="tk-arg">archive.log /tmp/</span><span class="tk-cmt"># 移动文件到目标目录</span></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="card card-tint-debian" style="flex:0.85;">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon">删</span>
+                  <h3 class="card-title">删除文件：<code class="ic">rm</code> 无回收站！</h3>
+                </div>
+                <span class="badge debian">高危谨慎</span>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>安全删除习惯</span>
+                  <button class="copy-btn" type="button" data-copy="rm -i draft.txt&#10;rm -r ./old_build/">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">rm</span><span class="tk-flg">-i</span><span class="tk-arg">draft.txt</span><span class="tk-cmt"># 删除前逐一交互确认</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">rm</span><span class="tk-flg">-r</span><span class="tk-arg">./old_build/</span><span class="tk-cmt"># 递归删除目录（确认路径无误！）</span></div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 5: TEXT VIEWING & SEARCHING
+    ============================================================ -->
+    <section class="slide" data-title="文本查看与检索" data-section="日志分析" data-summary="cat / less / head / tail -f 浏览文件，分清 grep 与 find">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>05 · 文本与日志排查</span>
+            <h2 class="slide-title">文本查看与<span class="accent">高效检索</span></h2>
+          </div>
+          <p class="slide-subtitle">Linux 下配置与日志皆为纯文本：选对查看工具，并彻底分清 grep 与 find</p>
+        </header>
+
+        <div class="bento-body rows-auto-1">
+          <!-- Top: Reading Tools -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon blue">读</span>
+                <h3 class="card-title">按文件大小选对查看方式</h3>
+              </div>
+              <span class="badge blue">cat · less · head · tail</span>
+            </div>
+
+            <div class="bento-body cols-2" style="gap:clamp(10px,1.2vw,18px);">
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>全量与分页阅读</span>
+                  <button class="copy-btn" type="button" data-copy="cat /etc/os-release&#10;less /var/log/syslog">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">cat</span><span class="tk-arg">/etc/os-release</span><span class="tk-cmt"># 短文件：直接打印全部内容</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">less</span><span class="tk-arg">/var/log/syslog</span><span class="tk-cmt"># 大文件：分页读，/搜词，q退出</span></div>
+                </div>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>看头尾与实时追日志</span>
+                  <button class="copy-btn" type="button" data-copy="head -n 20 /etc/nginx/nginx.conf&#10;tail -f -n 50 /var/log/nginx/access.log">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">head</span><span class="tk-flg">-n 20</span><span class="tk-arg">/etc/nginx/nginx.conf</span><span class="tk-cmt"># 只看前 20 行</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">tail</span><span class="tk-flg">-f -n 50</span><span class="tk-arg">/var/log/nginx/access.log</span><span class="tk-cmt"># 实时滚动追新日志</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom: grep vs find Side-by-Side -->
+          <div class="bento-body cols-2">
+            <article class="card card-tint-debian">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon">搜</span>
+                  <h3 class="card-title"><code class="ic">grep</code> — 按「文件内容」搜</h3>
+                </div>
+                <span class="badge debian">查关键词 / 报错</span>
+              </div>
+              <p class="card-desc">在文件内部逐行匹配文本或正则表达式，排障查 <code class="ic">ERROR</code> / <code class="ic">502</code> 的第一选择。</p>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>grep 高频组合</span>
+                  <button class="copy-btn" type="button" data-copy='grep -rn "ERROR" /var/log/nginx/&#10;grep -i -C 3 "timeout" app.log'>复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">grep</span><span class="tk-flg">-rn</span><span class="tk-str">"ERROR"</span><span class="tk-arg">/var/log/nginx/</span><span class="tk-cmt"># 递归 + 行号</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">grep</span><span class="tk-flg">-i -C 3</span><span class="tk-str">"timeout"</span><span class="tk-arg">app.log</span><span class="tk-cmt"># 忽略大小写 + 上下3行</span></div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;">
+                <span class="badge">-r 递归目录</span>
+                <span class="badge">-n 显示行号</span>
+                <span class="badge">-i 忽略大小写</span>
+                <span class="badge">-v 反向排除</span>
+              </div>
+            </article>
+
+            <article class="card card-tint-teal">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon teal">找</span>
+                  <h3 class="card-title"><code class="ic teal">find</code> — 按「文件属性」找</h3>
+                </div>
+                <span class="badge teal">查路径 / 大小 / 时间</span>
+              </div>
+              <p class="card-desc">根据文件名、文件类型、修改时间或体积在目录树里定位文件本身。</p>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>find 高频组合</span>
+                  <button class="copy-btn" type="button" data-copy='find /etc -name "*.conf" -type f&#10;find /var/log -size +100M -mtime -7'>复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">find</span><span class="tk-arg">/etc</span><span class="tk-flg">-name</span><span class="tk-str">"*.conf"</span><span class="tk-flg">-type f</span><span class="tk-cmt"># 按名称找配置文件</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">find</span><span class="tk-arg">/var/log</span><span class="tk-flg">-size +100M -mtime -7</span><span class="tk-cmt"># 近7天超大日志</span></div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;">
+                <span class="badge teal">-name 通配符</span>
+                <span class="badge teal">-type f/d</span>
+                <span class="badge teal">-size +100M</span>
+                <span class="badge teal">-mtime -7</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 6: PIPES & REDIRECTION
+    ============================================================ -->
+    <section class="slide" data-title="Linux 的灵魂：管道与重定向" data-section="组合哲学" data-summary="用 |、>、>>、2>&1 将小工具串联成强大数据流">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>06 · UNIX 组合哲学</span>
+            <h2 class="slide-title">Linux 的灵魂：<span class="accent">管道与重定向</span></h2>
+          </div>
+          <p class="slide-subtitle">每个命令只做好一件事，通过标准输入/输出流像乐高一样自由串联</p>
+        </header>
+
+        <div class="bento-body rows-auto-1">
+          <!-- Top: Inline SVG Data Flow Diagram -->
+          <div class="card" style="padding-top:clamp(10px,1.4vh,18px);padding-bottom:clamp(10px,1.4vh,18px);">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon">|</span>
+                <h3 class="card-title">标准数据流与管道走向图</h3>
+              </div>
+              <span class="badge debian">0 stdin · 1 stdout · 2 stderr</span>
+            </div>
+
+            <svg viewBox="0 0 1120 180" width="100%" style="max-height: 185px; display:block;" role="img" aria-label="管道与重定向数据流向图">
+              <defs>
+                <marker id="arrowMag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M0 1 L9 5 L0 9 Z" fill="#D70A53" />
+                </marker>
+                <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M0 1 L9 5 L0 9 Z" fill="#2563EB" />
+                </marker>
+                <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M0 1 L9 5 L0 9 Z" fill="#B45309" />
+                </marker>
+              </defs>
+
+              <!-- Source File / stdin -->
+              <rect x="12" y="28" width="144" height="64" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6" />
+              <text x="84" y="55" text-anchor="middle" font-family="monospace" font-size="13.5" font-weight="800" fill="#0F172A">auth.log</text>
+              <text x="84" y="76" text-anchor="middle" font-size="12" fill="#64748B">输入源 (stdin 0)</text>
+
+              <!-- Arrow to Cmd 1 -->
+              <line x1="156" y1="60" x2="210" y2="60" stroke="#2563EB" stroke-width="2.4" marker-end="url(#arrowBlue)" />
+
+              <!-- Cmd 1: grep -->
+              <rect x="214" y="22" width="176" height="76" rx="13" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.8" />
+              <text x="302" y="54" text-anchor="middle" font-family="monospace" font-size="15.5" font-weight="800" fill="#1E3A8A">grep "Failed"</text>
+              <text x="302" y="78" text-anchor="middle" font-size="12.5" fill="#475569">筛选失败登录行</text>
+
+              <!-- Pipe 1 (generous 118px gap: 390 -> 508) -->
+              <line x1="390" y1="60" x2="504" y2="60" stroke="#D70A53" stroke-width="2.6" marker-end="url(#arrowMag)" />
+              <rect x="431" y="26" width="34" height="22" rx="6" fill="#FDF2F5" stroke="#F5C2D1" />
+              <text x="448" y="41" text-anchor="middle" font-family="monospace" font-size="14" font-weight="800" fill="#D70A53">|</text>
+              <text x="448" y="82" text-anchor="middle" font-size="11.5" fill="#64748B">stdout → stdin</text>
+
+              <!-- Cmd 2: sort | uniq -c -->
+              <rect x="508" y="22" width="206" height="76" rx="13" fill="#ECFEFF" stroke="#0E7490" stroke-width="1.8" />
+              <text x="611" y="54" text-anchor="middle" font-family="monospace" font-size="15" font-weight="800" fill="#0E7490">sort | uniq -c</text>
+              <text x="611" y="78" text-anchor="middle" font-size="12.5" fill="#475569">排序去重并统计次数</text>
+
+              <!-- Redirect arrow (generous 142px gap: 714 -> 856) -->
+              <line x1="714" y1="60" x2="852" y2="60" stroke="#D70A53" stroke-width="2.6" marker-end="url(#arrowMag)" />
+              <rect x="748" y="26" width="66" height="22" rx="6" fill="#FDF2F5" stroke="#F5C2D1" />
+              <text x="781" y="41" text-anchor="middle" font-family="monospace" font-size="13.5" font-weight="800" fill="#D70A53">&gt; / &gt;&gt;</text>
+              <text x="760" y="82" text-anchor="middle" font-size="11.5" fill="#64748B">stdout (1) 写入</text>
+
+              <!-- Output File -->
+              <rect x="856" y="22" width="252" height="76" rx="13" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.8" />
+              <text x="982" y="54" text-anchor="middle" font-family="monospace" font-size="15.5" font-weight="800" fill="#15803D">report.txt</text>
+              <text x="982" y="78" text-anchor="middle" font-size="12.5" fill="#475569">结果落盘（覆盖或追加）</text>
+
+              <!-- stderr 2>&1 branch underneath (cleanly separated from labels) -->
+              <path d="M611 98 V146 H824 V70" fill="none" stroke="#B45309" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrowAmber)" />
+              <rect x="652" y="131" width="134" height="30" rx="8" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.4" />
+              <text x="719" y="150" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="800" fill="#B45309">2&gt;&amp;1 合并报错</text>
+              <text x="594" y="150" text-anchor="end" font-size="12.5" fill="#64748B">错误通道 stderr (2) 并入 stdout (1)</text>
+            </svg>
+          </div>
+
+          <!-- Bottom: Operators + Real Combos -->
+          <div class="bento-body split-45-55">
+            <article class="card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon blue">符</span>
+                  <h3 class="card-title">4 个核心操作符速记</h3>
+                </div>
+              </div>
+              <ul class="kv-list" style="justify-content:space-around;flex:1;">
+                <li class="kv-item"><code class="ic">|</code><span><strong>管道</strong>：把前一条命令的标准输出交给下一条作为输入</span></li>
+                <li class="kv-item"><code class="ic">&gt;</code><span><strong>覆盖重定向</strong>：写入文件，文件已有内容会被清空覆盖</span></li>
+                <li class="kv-item"><code class="ic">&gt;&gt;</code><span><strong>追加重定向</strong>：在文件末尾接着写，记日志最常用</span></li>
+                <li class="kv-item"><code class="ic">2&gt;&amp;1</code><span><strong>合并错误流</strong>：将报错 (2) 与正常输出 (1) 一起写入同一目标</span></li>
+              </ul>
+            </article>
+
+            <article class="card card-tint-blue">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon teal">战</span>
+                  <h3 class="card-title">一线排障高频组合示例</h3>
+                </div>
+                <span class="badge teal">直接套用</span>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>日志筛选 + 排序取 Top 5</span>
+                  <button class="copy-btn" type="button" data-copy='grep "Failed" /var/log/auth.log | sort | uniq -c | sort -nr | head -n 5'>复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl-tight"><span class="tk-p">$</span> <span class="tk-cmd">grep</span> <span class="tk-str">"Failed"</span> <span class="tk-arg">/var/log/auth.log</span> <span class="tk-op">|</span> <span class="tk-cmd">sort</span> <span class="tk-op">|</span> <span class="tk-cmd">uniq</span> <span class="tk-flg">-c</span> <span class="tk-op">|</span> <span class="tk-cmd">sort</span> <span class="tk-flg">-nr</span> <span class="tk-op">|</span> <span class="tk-cmd">head</span> <span class="tk-flg">-n 5</span></div>
+                </div>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>脚本输出与报错同时落盘 / 静默报错</span>
+                  <button class="copy-btn" type="button" data-copy="bash deploy.sh >> deploy.log 2>&1&#10;find / -name nginx.conf 2>/dev/null">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">bash</span><span class="tk-arg">deploy.sh</span><span class="tk-op">&gt;&gt;</span><span class="tk-arg">deploy.log</span><span class="tk-op">2&gt;&amp;1</span><span class="tk-cmt"># 正常+报错全记录</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">find</span><span class="tk-arg">/</span><span class="tk-flg">-name</span><span class="tk-arg">nginx.conf</span><span class="tk-op">2&gt;</span><span class="tk-arg">/dev/null</span><span class="tk-cmt"># 屏蔽无权限提示</span></div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 7: USERS & PERMISSIONS
+    ============================================================ -->
+    <section class="slide" data-title="用户与权限模型" data-section="安全基础" data-summary="可视化拆解 -rwxr-xr--、chmod、chown 与 sudo">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>07 · 多用户与安全边界</span>
+            <h2 class="slide-title">用户与<span class="accent">权限模型</span></h2>
+          </div>
+          <p class="slide-subtitle">看懂 ls -l 左侧 10 个字符，就彻底掌握了 Linux 文件访问控制</p>
+        </header>
+
+        <div class="bento-body rows-auto-1">
+          <!-- Top: Visual Permission Bit Breakdown SVG -->
+          <div class="perm-stage">
+            <div class="perm-svg-wrap">
+              <svg viewBox="0 0 740 162" width="100%" style="max-height:168px;display:block;" role="img" aria-label="-rwxr-xr-- 权限位拆解示意图">
+                <!-- Group highlights behind characters -->
+                <rect x="8" y="16" width="60" height="58" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.6" />
+                <rect x="82" y="16" width="194" height="58" rx="10" fill="#FDF2F5" stroke="#D70A53" stroke-width="1.8" />
+                <rect x="290" y="16" width="194" height="58" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8" />
+                <rect x="498" y="16" width="194" height="58" rx="10" fill="#ECFEFF" stroke="#0E7490" stroke-width="1.8" />
+
+                <!-- 10 Characters -->
+                <text x="38" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#475569">-</text>
+
+                <text x="118" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#A81D33">r</text>
+                <text x="179" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#A81D33">w</text>
+                <text x="240" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#A81D33">x</text>
+
+                <text x="326" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#1E5B8A">r</text>
+                <text x="387" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#94A3B8">-</text>
+                <text x="448" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#1E5B8A">x</text>
+
+                <text x="534" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#0E7490">r</text>
+                <text x="595" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#94A3B8">-</text>
+                <text x="656" y="55" text-anchor="middle" font-family="monospace" font-size="30" font-weight="800" fill="#94A3B8">-</text>
+
+                <!-- Brackets & Labels -->
+                <path d="M38 78 V94" stroke="#94A3B8" stroke-width="1.8" />
+                <text x="38" y="114" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">类型</text>
+                <text x="38" y="134" text-anchor="middle" font-size="11.5" fill="#64748B">-文件 / d目录</text>
+
+                <path d="M96 80 V88 H262 V80 M179 88 V98" fill="none" stroke="#D70A53" stroke-width="1.8" />
+                <text x="179" y="117" text-anchor="middle" font-size="14" font-weight="800" fill="#A81D33">所有者 User (u)</text>
+                <text x="179" y="140" text-anchor="middle" font-family="monospace" font-size="13.5" font-weight="800" fill="#D70A53">4 + 2 + 1 = 7</text>
+
+                <path d="M304 80 V88 H470 V80 M387 88 V98" fill="none" stroke="#2563EB" stroke-width="1.8" />
+                <text x="387" y="117" text-anchor="middle" font-size="14" font-weight="800" fill="#1E5B8A">所属组 Group (g)</text>
+                <text x="387" y="140" text-anchor="middle" font-family="monospace" font-size="13.5" font-weight="800" fill="#2563EB">4 + 0 + 1 = 5</text>
+
+                <path d="M512 80 V88 H678 V80 M595 88 V98" fill="none" stroke="#0E7490" stroke-width="1.8" />
+                <text x="595" y="117" text-anchor="middle" font-size="14" font-weight="800" fill="#0E7490">其他人 Other (o)</text>
+                <text x="595" y="140" text-anchor="middle" font-family="monospace" font-size="13.5" font-weight="800" fill="#0E7490">4 + 0 + 0 = 4</text>
+              </svg>
+            </div>
+
+            <div class="perm-legend">
+              <div style="font-size:var(--fs-small);font-weight:800;color:var(--text-strong);">三位权值相加（八进制）</div>
+              <div class="perm-val-row">
+                <span class="perm-bit-pill" style="background:var(--debian-soft);color:var(--debian-red);">r = 4</span>
+                <span>读取内容 / 列出目录</span>
+              </div>
+              <div class="perm-val-row">
+                <span class="perm-bit-pill" style="background:var(--accent-blue-soft);color:var(--accent-slate-blue);">w = 2</span>
+                <span>修改写入 / 目录增删</span>
+              </div>
+              <div class="perm-val-row">
+                <span class="perm-bit-pill" style="background:var(--accent-teal-soft);color:var(--accent-teal);">x = 1</span>
+                <span>执行脚本 / 进入目录</span>
+              </div>
+              <div style="font-size:var(--fs-small);color:var(--debian-red);font-weight:700;">示例合计 → chmod 754</div>
+            </div>
+          </div>
+
+          <!-- Bottom: 3 Cards chmod / chown / sudo -->
+          <div class="bento-body cols-3">
+            <article class="card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon">权</span>
+                  <h3 class="card-title"><code class="ic">chmod</code> 改权限</h3>
+                </div>
+                <span class="badge debian">数字 + 符号</span>
+              </div>
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label">常用权限档位</span>
+                  <button class="copy-btn" type="button" data-copy="chmod +x deploy.sh&#10;chmod 755 deploy.sh&#10;chmod 644 config.yaml&#10;chmod 600 ~/.ssh/id_ed25519">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">chmod</span><span class="tk-flg">+x</span><span class="tk-arg">deploy.sh</span><span class="tk-cmt"># 符号法加执行</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">chmod</span><span class="tk-flg">755</span><span class="tk-arg">deploy.sh</span><span class="tk-cmt"># 可执行脚本</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">chmod</span><span class="tk-flg">644</span><span class="tk-arg">config.yaml</span><span class="tk-cmt"># 常规配置</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">chmod</span><span class="tk-flg">600</span><span class="tk-arg">~/.ssh/id_ed25519</span><span class="tk-cmt"># 私钥</span></div>
+                </div>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);margin-top:auto;">切忌随手 <code class="ic">chmod 777</code>，会带来严重安全隐患！</p>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon blue">属</span>
+                  <h3 class="card-title"><code class="ic blue">chown</code> 改归属</h3>
+                </div>
+                <span class="badge blue">所有者:所属组</span>
+              </div>
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label">修改文件/目录主人</span>
+                  <button class="copy-btn" type="button" data-copy="sudo chown alice:dev app.conf&#10;sudo chown -R www-data:www-data /var/www/site">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo chown</span><span class="tk-arg">alice:dev app.conf</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo chown</span><span class="tk-flg">-R</span><span class="tk-arg">www-data:www-data /var/www</span></div>
+                </div>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);margin-top:auto;">部署 Nginx / Docker 挂载目录报 <strong>Permission denied</strong> 时，先查归属用户与 <code class="ic blue">-R</code> 递归授权。</p>
+            </article>
+
+            <article class="card card-tint-teal">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon teal">提</span>
+                  <h3 class="card-title"><code class="ic teal">sudo</code> 最小提权</h3>
+                </div>
+                <span class="badge teal">安全规范</span>
+              </div>
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label">临时管理员权限</span>
+                  <button class="copy-btn" type="button" data-copy="sudo apt update&#10;sudo !!&#10;id">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo</span><span class="tk-arg">apt update</span><span class="tk-cmt"># 单条命令提权</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo</span><span class="tk-op">!!</span><span class="tk-cmt"># 用 sudo 重跑上一条</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">id</span><span class="tk-cmt"># 查看当前用户与所属组</span></div>
+                </div>
+              </div>
+              <p class="card-desc" style="font-size:var(--fs-small);margin-top:auto;">日常坚持普通用户登录，按需 <code class="ic teal">sudo</code>，既防手误又留审计日志。</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 8: APT PACKAGE MANAGER
+    ============================================================ -->
+    <section class="slide" data-title="Debian 核心武器 apt" data-section="软件管理" data-summary="update / upgrade / install / remove / autoremove 流程与辨析">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>08 · 包管理生态</span>
+            <h2 class="slide-title">Debian 核心武器：<span class="accent">apt</span></h2>
+          </div>
+          <p class="slide-subtitle">告别四处找安装包与依赖冲突，一条龙完成检索、安装、升级与清理</p>
+        </header>
+
+        <div class="bento-body rows-auto-1">
+          <!-- Top Horizontal Lifecycle Flow -->
+          <div class="apt-flow-card">
+            <div class="apt-steps">
+              <div class="apt-step accent">
+                <span class="apt-step-cmd">1. apt update</span>
+                <span class="apt-step-desc">从软件源拉取最新包索引清单（<strong>不升级软件</strong>）</span>
+              </div>
+              <div class="apt-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div class="apt-step">
+                <span class="apt-step-cmd">2. apt upgrade</span>
+                <span class="apt-step-desc">依据本地索引，真正下载并升级已安装软件</span>
+              </div>
+              <div class="apt-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div class="apt-step">
+                <span class="apt-step-cmd">3. install / remove</span>
+                <span class="apt-step-desc">安装指定软件包，或卸载程序（<code class="ic">purge</code> 连配置删）</span>
+              </div>
+              <div class="apt-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div class="apt-step">
+                <span class="apt-step-cmd">4. autoremove</span>
+                <span class="apt-step-desc">自动清理不再被任何软件引用的孤儿依赖包</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Two Cards -->
+          <div class="bento-body split-55-45">
+            <article class="card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon">装</span>
+                  <h3 class="card-title">日常装机与维护命令</h3>
+                </div>
+                <span class="badge debian">Debian 标配</span>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>更新、检索与安装</span>
+                  <button class="copy-btn" type="button" data-copy="sudo apt update && sudo apt upgrade -y&#10;apt search htop&#10;apt show nginx&#10;sudo apt install -y git curl htop tmux">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo apt</span><span class="tk-sub">update</span><span class="tk-op">&amp;&amp;</span><span class="tk-cmd">sudo apt</span><span class="tk-sub">upgrade</span><span class="tk-flg">-y</span><span class="tk-cmt"># 刷新并升级</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">apt</span><span class="tk-sub">search</span><span class="tk-arg">htop</span><span class="tk-cmt"># 检索软件（无需 sudo）</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">apt</span><span class="tk-sub">show</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 查看版本与依赖详情</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo apt</span><span class="tk-sub">install</span><span class="tk-flg">-y</span><span class="tk-arg">git curl htop tmux</span><span class="tk-cmt"># 批量安装</span></div>
+                </div>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>卸载与空间清理</span>
+                  <button class="copy-btn" type="button" data-copy="sudo apt remove nginx&#10;sudo apt purge nginx&#10;sudo apt autoremove -y">复制</button>
+                </div>
+                <div class="code-body">
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo apt</span><span class="tk-sub">remove</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 卸载程序，保留 /etc 配置</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo apt</span><span class="tk-sub">purge</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 彻底卸载（含配置文件）</span></div>
+                  <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo apt</span><span class="tk-sub">autoremove</span><span class="tk-flg">-y</span><span class="tk-cmt"># 清理无用残留依赖</span></div>
+                </div>
+              </div>
+            </article>
+
+            <div class="stack">
+              <article class="card card-tint-debian" style="flex:1;">
+                <div class="card-head">
+                  <div class="card-title-wrap">
+                    <span class="card-icon">辨</span>
+                    <h3 class="card-title">新手最容易混淆的 3 组概念</h3>
+                  </div>
+                </div>
+                <ul class="kv-list">
+                  <li class="kv-item"><span class="kv-bullet"></span><span><strong>update vs upgrade</strong>：先 <code class="ic">update</code> 拿最新「菜单」，再 <code class="ic">upgrade</code> 下单更新。不先 update 常会遇到 404 或旧版本。</span></li>
+                  <li class="kv-item"><span class="kv-bullet"></span><span><strong>remove vs purge</strong>：想重装保留配置用 <code class="ic">remove</code>；配置改坏想彻底重来用 <code class="ic">purge</code>。</span></li>
+                  <li class="kv-item"><span class="kv-bullet"></span><span><strong>apt vs apt-get</strong>：交互式终端首选更友好的 <code class="ic">apt</code>（带进度条与彩色输出）；自动化脚本/Dockerfile 沿用 <code class="ic blue">apt-get</code> 更稳。</span></li>
+                </ul>
+              </article>
+
+              <div class="callout blue">
+                <span class="callout-tag">软件源</span>
+                <span>Debian 软件源定义在 <code class="ic blue">/etc/apt/sources.list</code>（及 <code class="ic blue">sources.list.d/</code>），国内机器可切换镜像源提速。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 9: SERVICES & PROCESSES
+    ============================================================ -->
+    <section class="slide" data-title="服务与进程管理" data-section="系统运维" data-summary="systemctl 启停服务、journalctl 查日志、ps / htop / kill 管理进程">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>09 · 后台服务与进程</span>
+            <h2 class="slide-title">服务与<span class="accent">进程管理</span></h2>
+          </div>
+          <p class="slide-subtitle">管服务用 systemctl，看日志用 journalctl，盯资源与停进程用 htop / kill</p>
+        </header>
+
+        <div class="bento-body split-55-45">
+          <!-- Left: Systemd Services & Logs -->
+          <article class="card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon">服</span>
+                <h3 class="card-title">Systemd 服务与日志</h3>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <span class="badge green">active (running)</span>
+                <span class="badge teal">enabled</span>
+              </div>
+            </div>
+
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>systemctl 核心动作</span>
+                <button class="copy-btn" type="button" data-copy="systemctl status nginx&#10;sudo systemctl start nginx&#10;sudo systemctl restart nginx&#10;sudo systemctl reload nginx&#10;sudo systemctl enable --now nginx">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">systemctl</span><span class="tk-sub">status</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 查运行状态与最近日志</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo systemctl</span><span class="tk-sub">start</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 立即启动（stop 停止）</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo systemctl</span><span class="tk-sub">restart</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 重启服务</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo systemctl</span><span class="tk-sub">reload</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 平滑重载配置（不断连接）</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo systemctl</span><span class="tk-sub">enable</span><span class="tk-flg">--now</span><span class="tk-arg">nginx</span><span class="tk-cmt"># 开机自启并立即启动</span></div>
+              </div>
+            </div>
+
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>journalctl 精准排障</span>
+                <button class="copy-btn" type="button" data-copy='journalctl -u nginx -f&#10;journalctl -u ssh -n 50 --no-pager&#10;journalctl -u nginx --since "10 min ago"'>复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">journalctl</span><span class="tk-flg">-u</span><span class="tk-arg">nginx</span><span class="tk-flg">-f</span><span class="tk-cmt"># 实时追踪服务日志</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">journalctl</span><span class="tk-flg">-u</span><span class="tk-arg">nginx</span><span class="tk-flg">--since</span><span class="tk-str">"10 min ago"</span><span class="tk-cmt"># 按时间回溯</span></div>
+              </div>
+            </div>
+
+            <div class="callout" style="margin-top:auto;padding:8px 12px;font-size:var(--fs-small);">
+              <span class="callout-tag">区分</span>
+              <span><code class="ic">start</code> 只管当下跑不跑，<code class="ic">enable</code> 管重启机器后会不会自动拉起。</span>
+            </div>
+          </article>
+
+          <!-- Right: Processes -->
+          <article class="card card-tint-blue">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon blue">程</span>
+                <h3 class="card-title">进程查看与信号控制</h3>
+              </div>
+              <span class="badge blue">ps · htop · kill</span>
+            </div>
+
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>定位进程与资源监控</span>
+                <button class="copy-btn" type="button" data-copy="ps aux | grep python&#10;htop">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ps</span><span class="tk-flg">aux</span><span class="tk-op">|</span><span class="tk-cmd">grep</span><span class="tk-arg">python</span><span class="tk-cmt"># 查找进程 PID 与启动命令</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">htop</span><span class="tk-cmt"># 交互式 CPU/内存监控（F6排序）</span></div>
+              </div>
+            </div>
+
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label"><span class="code-dots"><span></span><span></span><span></span></span>礼貌结束 vs 强制兜底</span>
+                <button class="copy-btn" type="button" data-copy="kill 12345&#10;kill -9 12345">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">kill</span><span class="tk-arg">12345</span><span class="tk-cmt"># 默认 SIGTERM(15)：优雅收尾退出</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">kill</span><span class="tk-flg">-9</span><span class="tk-arg">12345</span><span class="tk-cmt"># SIGKILL(9)：内核强杀（最后手段）</span></div>
+              </div>
+            </div>
+
+            <ul class="kv-list" style="margin-top:auto;">
+              <li class="kv-item"><span class="kv-bullet blue"></span><span>优先使用 <code class="ic blue">kill &lt;PID&gt;</code> 让数据库/服务刷盘保存，无响应时再补 <code class="ic">kill -9</code>。</span></li>
+              <li class="kv-item"><span class="kv-bullet blue"></span><span><code class="ic blue">htop</code> 比内置 <code class="ic">top</code> 更直观，支持方向键选中进程、按 <code class="ic">F9</code> 直接发信号。</span></li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 10: NETWORKING & REMOTE ACCESS
+    ============================================================ -->
+    <section class="slide" data-title="网络排查与远程连接" data-section="网络运维" data-summary="ssh、scp / rsync、ip a、ss -tulpn 与 curl 联调排障">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>10 · 远程运维与排障</span>
+            <h2 class="slide-title">网络排查与<span class="accent">远程连接</span></h2>
+          </div>
+          <p class="slide-subtitle">连得上、传得快、查得准：服务器日常排障的 4 个高频工具组</p>
+        </header>
+
+        <div class="bento-body cols-2 rows-1-1">
+          <!-- Card 1: SSH -->
+          <article class="card card-tint-debian">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon">连</span>
+                <h3 class="card-title">SSH 远程登录与免密</h3>
+              </div>
+              <span class="badge debian">ssh · ed25519</span>
+            </div>
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label">登录与密钥配置</span>
+                <button class="copy-btn" type="button" data-copy="ssh alice@192.168.1.10 -p 22&#10;ssh-keygen -t ed25519&#10;ssh-copy-id alice@192.168.1.10">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ssh</span><span class="tk-arg">alice@192.168.1.10</span><span class="tk-flg">-p 22</span><span class="tk-cmt"># 指定端口登录</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ssh-keygen</span><span class="tk-flg">-t ed25519</span><span class="tk-cmt"># 生成现代高强度密钥</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ssh-copy-id</span><span class="tk-arg">alice@192.168.1.10</span><span class="tk-cmt"># 一键免密</span></div>
+              </div>
+            </div>
+            <p class="card-desc" style="font-size:var(--fs-small);margin-top:auto;">可在本地 <code class="ic">~/.ssh/config</code> 给主机起别名，之后直接 <code class="ic">ssh prod</code> 秒连。</p>
+          </article>
+
+          <!-- Card 2: SCP & RSYNC -->
+          <article class="card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon blue">传</span>
+                <h3 class="card-title">文件传输：<code class="ic blue">scp</code> vs <code class="ic blue">rsync</code></h3>
+              </div>
+              <span class="badge blue">大目录首选 rsync</span>
+            </div>
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label">跨机拷贝与增量同步</span>
+                <button class="copy-btn" type="button" data-copy="scp app.tar.gz alice@host:/tmp/&#10;rsync -avz --progress ./dist/ alice@host:/var/www/">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">scp</span><span class="tk-arg">app.tar.gz alice@host:/tmp/</span><span class="tk-cmt"># 单次直传</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">rsync</span><span class="tk-flg">-avz --progress</span><span class="tk-arg">./dist/ alice@host:/var/www/</span></div>
+              </div>
+            </div>
+            <p class="card-desc" style="font-size:var(--fs-small);margin-top:auto;"><strong>rsync</strong> 支持压缩传输、断点续传和<strong>只同步变更文件</strong>，传代码包和备份远胜 scp。</p>
+          </article>
+
+          <!-- Card 3: ip a & ss -->
+          <article class="card card-tint-teal">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon teal">口</span>
+                <h3 class="card-title">网卡与端口监听排查</h3>
+              </div>
+              <span class="badge teal">现代替代工具</span>
+            </div>
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label">查 IP 与谁占用了端口</span>
+                <button class="copy-btn" type="button" data-copy="ip a&#10;sudo ss -tulpn">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ip</span><span class="tk-sub">a</span><span class="tk-cmt"># 查看网卡与 IP（替代旧 ifconfig）</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">sudo ss</span><span class="tk-flg">-tulpn</span><span class="tk-cmt"># 查 TCP/UDP 监听端口及进程</span></div>
+              </div>
+            </div>
+            <p class="card-desc" style="font-size:var(--fs-small);margin-top:auto;"><code class="ic teal">-t</code> TCP · <code class="ic teal">-u</code> UDP · <code class="ic teal">-l</code> 监听中 · <code class="ic teal">-p</code> 进程名 · <code class="ic teal">-n</code> 数字端口（取代旧 netstat）。</p>
+          </article>
+
+          <!-- Card 4: curl & ping -->
+          <article class="card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon green">测</span>
+                <h3 class="card-title">接口与连通性验证</h3>
+              </div>
+              <span class="badge green">curl · ping</span>
+            </div>
+            <div class="code-card">
+              <div class="code-head">
+                <span class="code-label">HTTP 调试与网络探测</span>
+                <button class="copy-btn" type="button" data-copy="curl -I https://www.debian.org&#10;curl -sS http://127.0.0.1:8080/health&#10;ping -c 4 1.1.1.1">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">curl</span><span class="tk-flg">-I</span><span class="tk-arg">https://www.debian.org</span><span class="tk-cmt"># 只看响应头与状态码</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">curl</span><span class="tk-flg">-sS</span><span class="tk-arg">http://127.0.0.1:8080/health</span><span class="tk-cmt"># 测本机服务</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ping</span><span class="tk-flg">-c 4</span><span class="tk-arg">1.1.1.1</span><span class="tk-cmt"># 发 4 个包后自动停止</span></div>
+              </div>
+            </div>
+            <p class="card-desc" style="font-size:var(--fs-small);margin-top:auto;">排障顺序建议：<strong>本机 curl 127.0.0.1 → 查 ss 监听地址 → 查防火墙 / 安全组</strong>。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 11: PITFALLS & SELF-RESCUE
+    ============================================================ -->
+    <section class="slide" data-title="新手避坑与自救指南" data-section="工程素养" data-summary="防误删习惯、善用 --help 与 man、tmux 防止 SSH 断连">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>11 · 保命技巧与好习惯</span>
+            <h2 class="slide-title">新手避坑与<span class="accent">自救指南</span></h2>
+          </div>
+          <p class="slide-subtitle">真正区分新手与老手的，不是背下多少参数，而是不踩致命坑和快速查文档的能力</p>
+        </header>
+
+        <div class="bento-body cols-3">
+          <!-- Column 1: Anti-deletion -->
+          <article class="card card-tint-debian">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon">01</span>
+                <h3 class="card-title">防误删 &amp; 可回滚</h3>
+              </div>
+              <span class="badge debian">第一铁律</span>
+            </div>
+
+            <ul class="kv-list">
+              <li class="kv-item"><span class="kv-bullet"></span><span><strong>通配符先预览再删</strong>：先执行 <code class="ic">ls *.log</code> 确认命中清单，再改成 <code class="ic">rm</code>。</span></li>
+              <li class="kv-item"><span class="kv-bullet"></span><span><strong>拒绝手滑空格</strong>：严防把 <code class="ic">rm -rf ./tmp</code> 打成 <code class="ic">rm -rf / tmp</code>！</span></li>
+              <li class="kv-item"><span class="kv-bullet"></span><span><strong>改配置前必备份</strong>：任何系统修改前先留一份 <code class="ic">.bak</code>，秒级回滚。</span></li>
+            </ul>
+
+            <div class="code-card" style="margin-top:auto;">
+              <div class="code-head">
+                <span class="code-label">好习惯模板</span>
+                <button class="copy-btn" type="button" data-copy="sudo cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak&#10;ls /tmp/*.tmp&#10;rm -i /tmp/*.tmp">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl-tight"><span class="tk-p">$</span> <span class="tk-cmd">sudo cp</span> <span class="tk-arg">nginx.conf nginx.conf.bak</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">ls</span><span class="tk-arg">/tmp/*.tmp</span><span class="tk-cmt"># 先看</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">rm</span><span class="tk-flg">-i</span><span class="tk-arg">/tmp/*.tmp</span><span class="tk-cmt"># 再删</span></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Column 2: Built-in Docs -->
+          <article class="card card-tint-blue">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon blue">02</span>
+                <h3 class="card-title">善用内置说明书</h3>
+              </div>
+              <span class="badge blue">离线也能查</span>
+            </div>
+
+            <ul class="kv-list">
+              <li class="kv-item"><span class="kv-bullet blue"></span><span><strong>忘记参数别瞎猜</strong>：<code class="ic blue">--help</code> 3 秒给出精简选项清单。</span></li>
+              <li class="kv-item"><span class="kv-bullet blue"></span><span><strong>查权威细节用 man</strong>：进入手册后按 <code class="ic blue">/关键词</code> 搜索，<code class="ic blue">n</code> 下一处，<code class="ic blue">q</code> 退出。</span></li>
+              <li class="kv-item"><span class="kv-bullet blue"></span><span><strong>效率翻倍快捷键</strong>：<code class="ic blue">Ctrl+R</code> 反向搜索历史命令，<code class="ic blue">Ctrl+C</code> 立即中止。</span></li>
+            </ul>
+
+            <div class="code-card" style="margin-top:auto;">
+              <div class="code-head">
+                <span class="code-label">原地自救指令</span>
+                <button class="copy-btn" type="button" data-copy="rsync --help&#10;man ss&#10;which python3">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">rsync</span><span class="tk-flg">--help</span><span class="tk-cmt"># 快速查参数</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">man</span><span class="tk-arg">ss</span><span class="tk-cmt"># 完整手册页</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">which</span><span class="tk-arg">python3</span><span class="tk-cmt"># 查真实路径</span></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Column 3: tmux -->
+          <article class="card card-tint-teal">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon teal">03</span>
+                <h3 class="card-title"><code class="ic teal">tmux</code> 防 SSH 断连</h3>
+              </div>
+              <span class="badge teal">长任务护航</span>
+            </div>
+
+            <p class="card-desc">
+              远程跑系统升级、数据迁移或编译时，一旦 Wi-Fi 闪断进程会被直接掐断。放进 <strong>tmux 会话</strong>后，断网后台照跑，重连无缝接管！
+            </p>
+
+            <div class="code-card" style="margin-top:auto;">
+              <div class="code-head">
+                <span class="code-label">4 招玩转 tmux</span>
+                <button class="copy-btn" type="button" data-copy="tmux new -s work&#10;tmux ls&#10;tmux attach -t work">复制</button>
+              </div>
+              <div class="code-body">
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">tmux</span><span class="tk-sub">new</span><span class="tk-flg">-s</span><span class="tk-arg">work</span><span class="tk-cmt"># 新建命名会话</span></div>
+                <div class="cl"><span class="tk-op">Ctrl+B</span><span class="tk-arg">松手再按</span><span class="tk-op">D</span><span class="tk-cmt"># 挂起放后台</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">tmux</span><span class="tk-sub">ls</span><span class="tk-cmt"># 列出活跃会话</span></div>
+                <div class="cl"><span class="tk-p">$</span><span class="tk-cmd">tmux</span><span class="tk-sub">attach</span><span class="tk-flg">-t</span><span class="tk-arg">work</span><span class="tk-cmt"># 断线重连</span></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 12: ONE-PAGE CHEAT SHEET
+    ============================================================ -->
+    <section class="slide" data-title="高频命令一页速查表" data-section="Cheat Sheet" data-summary="6 大场景 30 条高频命令，点击即可一键复制">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div class="header-left">
+            <span class="kicker"><span class="kicker-dot"></span>12 · Cheat Sheet</span>
+            <h2 class="slide-title">高频命令<span class="accent">一页速查表</span></h2>
+          </div>
+          <p class="slide-subtitle">点击任意命令标签即可一键复制，建议会后收藏本页链接随时查阅</p>
+        </header>
+
+        <div class="cheat-grid">
+          <!-- 1. File & Dir -->
+          <div class="cheat-card">
+            <div class="cheat-head">
+              <span class="cheat-title">01 · 目录与文件</span>
+              <span class="badge">基础导航</span>
+            </div>
+            <div class="cheat-rows">
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="ls -lah">ls -lah</button><span class="cheat-note">详细列表含隐藏文件</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="cd -">cd - / cd ~</button><span class="cheat-note">返回上次 / 回家目录</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="mkdir -p a/b/c">mkdir -p a/b/c</button><span class="cheat-note">递归新建多级目录</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="cp -r src/ dst/">cp -r / mv</button><span class="cheat-note">复制目录 / 移动重命名</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="rm -i file">rm -i / rm -r</button><span class="cheat-note">确认删 / 递归删目录</span></div>
+            </div>
+          </div>
+
+          <!-- 2. Text & Search -->
+          <div class="cheat-card">
+            <div class="cheat-head">
+              <span class="cheat-title">02 · 文本与管道</span>
+              <span class="badge blue">日志检索</span>
+            </div>
+            <div class="cheat-rows">
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="less /var/log/syslog">less file</button><span class="cheat-note">大文件分页 (/搜 q退)</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="tail -f app.log">tail -f app.log</button><span class="cheat-note">实时滚动追踪日志</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy='grep -rn "ERR" .'>grep -rn "ERR" .</button><span class="cheat-note">递归按内容搜关键词</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy='find /etc -name "*.conf"'>find /etc -name</button><span class="cheat-note">按文件名与属性找</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="cmd >> app.log 2>&1">&gt;&gt; log 2&gt;&amp;1</button><span class="cheat-note">正常与报错合并追加</span></div>
+            </div>
+          </div>
+
+          <!-- 3. Permissions -->
+          <div class="cheat-card">
+            <div class="cheat-head">
+              <span class="cheat-title">03 · 用户与权限</span>
+              <span class="badge debian">r=4 w=2 x=1</span>
+            </div>
+            <div class="cheat-rows">
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="chmod +x script.sh">chmod +x run.sh</button><span class="cheat-note">赋予脚本执行权限</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="chmod 755 dir">chmod 755 / 644</button><span class="cheat-note">脚本目录 / 常规文件</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="chmod 600 ~/.ssh/id_ed25519">chmod 600 key</button><span class="cheat-note">私钥仅所有者可读写</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo chown -R user:group dir">chown -R u:g</button><span class="cheat-note">递归修改归属用户组</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo !!">sudo !!</button><span class="cheat-note">提权重新执行上条命令</span></div>
+            </div>
+          </div>
+
+          <!-- 4. Debian APT -->
+          <div class="cheat-card">
+            <div class="cheat-head">
+              <span class="cheat-title">04 · Debian APT</span>
+              <span class="badge debian">软件包管理</span>
+            </div>
+            <div class="cheat-rows">
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo apt update">sudo apt update</button><span class="cheat-note">刷新本地软件源索引</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo apt upgrade -y">sudo apt upgrade</button><span class="cheat-note">升级已安装的软件包</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo apt install -y pkg">apt install pkg</button><span class="cheat-note">安装软件包及依赖</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="apt search keyword">apt search / show</button><span class="cheat-note">搜索包 / 看详情信息</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo apt autoremove -y">apt autoremove</button><span class="cheat-note">清理无用的残留依赖</span></div>
+            </div>
+          </div>
+
+          <!-- 5. Services & Processes -->
+          <div class="cheat-card">
+            <div class="cheat-head">
+              <span class="cheat-title">05 · 服务与进程</span>
+              <span class="badge teal">systemd</span>
+            </div>
+            <div class="cheat-rows">
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="systemctl status nginx">systemctl status</button><span class="cheat-note">查服务状态与近期日志</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo systemctl restart nginx">systemctl restart</button><span class="cheat-note">重启服务 (reload 热载)</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo systemctl enable --now nginx">enable --now</button><span class="cheat-note">开机自启并立即启动</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="journalctl -u nginx -f">journalctl -u -f</button><span class="cheat-note">实时追踪指定服务日志</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="htop">htop / kill PID</button><span class="cheat-note">资源监控 / 优雅停进程</span></div>
+            </div>
+          </div>
+
+          <!-- 6. Network & Session -->
+          <div class="cheat-card">
+            <div class="cheat-head">
+              <span class="cheat-title">06 · 网络与会话</span>
+              <span class="badge green">远程运维</span>
+            </div>
+            <div class="cheat-rows">
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="ssh user@host">ssh user@host</button><span class="cheat-note">远程登录目标主机</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="rsync -avz ./src/ user@host:/dst/">rsync -avz</button><span class="cheat-note">压缩增量同步文件目录</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="ip a">ip a</button><span class="cheat-note">查看网卡与 IP 地址</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="sudo ss -tulpn">sudo ss -tulpn</button><span class="cheat-note">查监听端口与对应进程</span></div>
+              <div class="cheat-row"><button class="cheat-chip" type="button" data-copy="tmux new -s work">tmux new / attach</button><span class="cheat-note">会话常驻防 SSH 断连</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SLIDE 13: CLOSING / LIVE DEMO SWITCHOVER
+    ============================================================ -->
+    <section class="slide" data-title="Live Demo & Q&A" data-section="实战切屏" data-summary="切换终端现场演练与核心总结">
+      <div class="slide-inner">
+        <div class="cover-grid">
+          <div class="cover-main">
+            <div class="cover-pills">
+              <span class="badge debian">Live Demo 切屏页</span>
+              <span class="badge green">Terminal Ready</span>
+            </div>
+
+            <div class="cover-hero">
+              <h2 class="cover-h1" style="font-size:clamp(32px, min(3.8vw, 6.2vh), 60px);">
+                纸上得来终觉浅，<br />
+                <span class="highlight">Live Demo</span> &amp; Q&amp;A
+              </h2>
+              <p class="cover-sub" style="max-width:38ch;">
+                切回终端窗口，用 5 分钟把今天讲的 Debian 核心命令串成一次真实的日常巡检与部署演练。
+              </p>
+            </div>
+
+            <div class="cover-footer-meta">
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button class="action-btn primary" type="button" data-goto="12">回到一页速查表</button>
+                <button class="action-btn" type="button" id="openOverviewFromEnd">打开目录总览 (O)</button>
+                <button class="action-btn" type="button" data-goto="1">返回封面</button>
+              </div>
+              <span style="font-size:var(--fs-small);color:var(--text-muted);font-weight:600;">感谢聆听 · 欢迎提问与补充实战经验</span>
+            </div>
+          </div>
+
+          <div class="stack">
+            <article class="card" style="flex:1.25;">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon">&gt;_</span>
+                  <h3 class="card-title">现场 Demo 演练路线</h3>
+                </div>
+                <span class="badge blue">4 步连招</span>
+              </div>
+
+              <div class="stack" style="gap:clamp(7px,1vh,11px);flex:1;justify-content:center;">
+                <div class="demo-step">
+                  <span class="demo-num">1</span>
+                  <div>
+                    <div style="font-weight:700;font-size:var(--fs-body);color:var(--text-strong);">远程登机与环境巡检</div>
+                    <div style="font-size:var(--fs-small);color:var(--text-secondary);"><code class="ic blue">ssh</code> 登录 Debian → <code class="ic blue">ip a</code> 与 <code class="ic blue">ss -tulpn</code> 看端口</div>
+                  </div>
+                </div>
+                <div class="demo-step">
+                  <span class="demo-num">2</span>
+                  <div>
+                    <div style="font-weight:700;font-size:var(--fs-body);color:var(--text-strong);">管道串联实时分析日志</div>
+                    <div style="font-size:var(--fs-small);color:var(--text-secondary);"><code class="ic">grep</code> + <code class="ic">|</code> + <code class="ic">sort</code> + <code class="ic">uniq -c</code> 秒级定位高频请求</div>
+                  </div>
+                </div>
+                <div class="demo-step">
+                  <span class="demo-num">3</span>
+                  <div>
+                    <div style="font-weight:700;font-size:var(--fs-body);color:var(--text-strong);">APT 安装与 Systemd 管理</div>
+                    <div style="font-size:var(--fs-small);color:var(--text-secondary);"><code class="ic">apt update</code> 安装服务 → <code class="ic">systemctl status</code> &amp; <code class="ic">curl -I</code> 验证</div>
+                  </div>
+                </div>
+                <div class="demo-step">
+                  <span class="demo-num">4</span>
+                  <div>
+                    <div style="font-weight:700;font-size:var(--fs-body);color:var(--text-strong);">tmux 断线保护演示</div>
+                    <div style="font-size:var(--fs-small);color:var(--text-secondary);">分离会话再 <code class="ic teal">tmux attach</code>，验证任务不中断</div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="card card-tint-debian" style="flex:0.65;justify-content:center;">
+              <div style="font-size:var(--fs-small);font-weight:800;color:var(--debian-red);letter-spacing:0.04em;text-transform:uppercase;">Takeaways · 带走 3 句话</div>
+              <ul class="kv-list" style="gap:5px;">
+                <li class="kv-item" style="font-size:var(--fs-small);"><span class="kv-bullet"></span><span><strong>一切皆文件</strong>：善用目录规律和纯文本配置</span></li>
+                <li class="kv-item" style="font-size:var(--fs-small);"><span class="kv-bullet"></span><span><strong>管道组合一切</strong>：用小工具拼出排障流水线</span></li>
+                <li class="kv-item" style="font-size:var(--fs-small);"><span class="kv-bullet"></span><span><strong>先备份再动手</strong>：遇事 <code class="ic">--help</code> / <code class="ic">man</code> + <code class="ic teal">tmux</code> 保平安</span></li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Floating HUD -->
+  <nav class="hud" aria-label="幻灯片导航控制">
+    <div class="hud-inner">
+      <div class="hud-group">
+        <span class="hud-brand">
+          <span class="hud-brand-dot" aria-hidden="true"></span>
+          <span class="hud-brand-text">Debian / Linux 基础操作入门</span>
+        </span>
+        <span class="hud-divider" aria-hidden="true"></span>
+        <button class="hud-btn" type="button" id="overviewBtn" title="目录总览 (O)" aria-label="打开目录总览">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.5" y="2.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.5"/><rect x="2.5" y="11.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.5"/></svg>
+          <span>目录</span>
+          <span class="hud-kbd">O</span>
+        </button>
+      </div>
+
+      <div class="hud-group">
+        <button class="hud-btn icon-only" type="button" id="prevBtn" title="上一页 (←)" aria-label="上一页">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+        </button>
+        <span class="hud-counter" id="slideCounter" aria-live="polite">01 / 13</span>
+        <button class="hud-btn icon-only" type="button" id="nextBtn" title="下一页 (→ / Space)" aria-label="下一页">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+        </button>
+        <span class="hud-divider" aria-hidden="true"></span>
+        <button class="hud-btn" type="button" id="fullscreenBtn" title="全屏切换 (F)" aria-label="全屏切换">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+          <span>全屏</span>
+          <span class="hud-kbd">F</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Overview Directory Modal -->
+  <div class="overview-overlay" id="overviewOverlay" role="dialog" aria-modal="true" aria-label="幻灯片目录总览">
+    <div class="overview-panel">
+      <div class="overview-top">
+        <h2 class="overview-title">
+          <span style="color:var(--debian-magenta);">●</span>
+          目录总览 · 快速跳转
+          <span class="badge">共 13 页</span>
+        </h2>
+        <button class="action-btn" type="button" id="closeOverviewBtn">关闭 (Esc)</button>
+      </div>
+      <div class="overview-grid" id="overviewGrid"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      const progressFill = document.getElementById('progressFill');
+      const slideCounter = document.getElementById('slideCounter');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const overviewBtn = document.getElementById('overviewBtn');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+      const overviewOverlay = document.getElementById('overviewOverlay');
+      const overviewGrid = document.getElementById('overviewGrid');
+      const closeOverviewBtn = document.getElementById('closeOverviewBtn');
+      const openOverviewFromEnd = document.getElementById('openOverviewFromEnd');
+      const toast = document.getElementById('toast');
+
+      let currentIndex = 0;
+      let overviewOpen = false;
+      let wheelLockedUntil = 0;
+      let toastTimer = null;
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function parseHashIndex() {
+        const match = window.location.hash.match(/^#(?:slide-)?(\d+)$/i);
+        if (!match) return 0;
+        const num = parseInt(match[1], 10);
+        if (Number.isNaN(num)) return 0;
+        return Math.min(Math.max(num - 1, 0), total - 1);
+      }
+
+      function buildOverview() {
+        overviewGrid.innerHTML = '';
+        slides.forEach((slide, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ov-card' + (idx === currentIndex ? ' is-current' : '');
+          btn.dataset.index = String(idx);
+          btn.innerHTML = `
+            <div class="ov-meta">
+              <span>${pad2(idx + 1)} / ${pad2(total)}</span>
+              <span>${slide.dataset.section || ''}</span>
+            </div>
+            <div class="ov-name">${slide.dataset.title || `第 ${idx + 1} 页`}</div>
+            <div class="ov-desc">${slide.dataset.summary || ''}</div>
+          `;
+          btn.addEventListener('click', () => {
+            goToSlide(idx);
+            toggleOverview(false);
+          });
+          overviewGrid.appendChild(btn);
+        });
+      }
+
+      function syncOverviewHighlight() {
+        overviewGrid.querySelectorAll('.ov-card').forEach((card, idx) => {
+          card.classList.toggle('is-current', idx === currentIndex);
+        });
+      }
+
+      function goToSlide(targetIdx, { updateHash = true } = {}) {
+        const nextIdx = Math.min(Math.max(targetIdx, 0), total - 1);
+        if (nextIdx === currentIndex && slides[currentIndex].classList.contains('is-active')) {
+          return;
+        }
+        const prevIdx = currentIndex;
+        const goingForward = nextIdx >= prevIdx;
+
+        slides.forEach((slide, idx) => {
+          slide.classList.remove('is-active', 'is-exiting-prev');
+          if (idx === prevIdx && goingForward) {
+            slide.classList.add('is-exiting-prev');
+          }
+        });
+
+        currentIndex = nextIdx;
+        slides[currentIndex].classList.add('is-active');
+
+        const pct = ((currentIndex + 1) / total) * 100;
+        progressFill.style.width = `${pct}%`;
+        slideCounter.textContent = `${pad2(currentIndex + 1)} / ${pad2(total)}`;
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === total - 1;
+        syncOverviewHighlight();
+
+        if (updateHash) {
+          const newHash = `#${currentIndex + 1}`;
+          if (window.location.hash !== newHash) {
+            try {
+              history.replaceState(null, '', newHash);
+            } catch (_) {
+              window.location.hash = newHash;
+            }
+          }
+        }
+      }
+
+      function nextSlide() {
+        if (currentIndex < total - 1) goToSlide(currentIndex + 1);
+      }
+
+      function prevSlide() {
+        if (currentIndex > 0) goToSlide(currentIndex - 1);
+      }
+
+      function toggleOverview(forceState) {
+        overviewOpen = typeof forceState === 'boolean' ? forceState : !overviewOpen;
+        overviewOverlay.classList.toggle('is-open', overviewOpen);
+        if (overviewOpen) syncOverviewHighlight();
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
+      }
+
+      async function copyText(text, triggerEl) {
+        let ok = false;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          }
+        } catch (_) {}
+
+        if (!ok) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (_) {}
+        }
+
+        if (ok && triggerEl) {
+          const orig = triggerEl.dataset.origLabel || triggerEl.textContent;
+          triggerEl.dataset.origLabel = orig;
+          triggerEl.classList.add('copied');
+          if (triggerEl.classList.contains('copy-btn')) {
+            triggerEl.textContent = '已复制 ✓';
+          }
+          showToast('已复制命令到剪贴板');
+          setTimeout(() => {
+            triggerEl.classList.remove('copied');
+            if (triggerEl.classList.contains('copy-btn')) {
+              triggerEl.textContent = orig;
+            }
+          }, 1300);
+        }
+      }
+
+      // Bind copy buttons & cheat-sheet chips
+      document.querySelectorAll('[data-copy]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          copyText(btn.getAttribute('data-copy') || '', btn);
+          btn.blur();
+        });
+      });
+
+      // Bind internal jump buttons
+      document.querySelectorAll('[data-goto]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const target = parseInt(btn.getAttribute('data-goto'), 10);
+          if (!Number.isNaN(target)) goToSlide(target - 1);
+          btn.blur();
+        });
+      });
+
+      // HUD buttons
+      prevBtn.addEventListener('click', () => { prevSlide(); prevBtn.blur(); });
+      nextBtn.addEventListener('click', () => { nextSlide(); nextBtn.blur(); });
+      overviewBtn.addEventListener('click', () => { toggleOverview(); overviewBtn.blur(); });
+      closeOverviewBtn.addEventListener('click', () => { toggleOverview(false); closeOverviewBtn.blur(); });
+      openOverviewFromEnd?.addEventListener('click', () => { toggleOverview(true); openOverviewFromEnd.blur(); });
+      fullscreenBtn.addEventListener('click', () => { toggleFullscreen(); fullscreenBtn.blur(); });
+
+      overviewOverlay.addEventListener('click', (e) => {
+        if (e.target === overviewOverlay) toggleOverview(false);
+      });
+
+      // Keyboard controls
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const key = e.key;
+
+        if (key === 'Escape') {
+          if (overviewOpen) {
+            e.preventDefault();
+            toggleOverview(false);
+          }
+          return;
+        }
+
+        if (key === 'o' || key === 'O' || key === 'g' || key === 'G') {
+          e.preventDefault();
+          toggleOverview();
+          return;
+        }
+
+        if (key === 'f' || key === 'F') {
+          e.preventDefault();
+          toggleFullscreen();
+          return;
+        }
+
+        if (overviewOpen) return;
+
+        if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'PageDown' || key === ' ') {
+          e.preventDefault();
+          nextSlide();
+        } else if (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'PageUp') {
+          e.preventDefault();
+          prevSlide();
+        } else if (key === 'Home') {
+          e.preventDefault();
+          goToSlide(0);
+        } else if (key === 'End') {
+          e.preventDefault();
+          goToSlide(total - 1);
+        }
+      });
+
+      // Mouse wheel navigation (debounced)
+      window.addEventListener('wheel', (e) => {
+        if (overviewOpen) return;
+        const now = Date.now();
+        if (now < wheelLockedUntil) return;
+        const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        if (Math.abs(delta) < 28) return;
+        wheelLockedUntil = now + 460;
+        if (delta > 0) nextSlide();
+        else prevSlide();
+      }, { passive: true });
+
+      // Touch swipe navigation
+      let touchStartX = 0;
+      let touchStartY = 0;
+      window.addEventListener('touchstart', (e) => {
+        if (overviewOpen || e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (overviewOpen || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          if (dx < 0) nextSlide();
+          else prevSlide();
+        }
+      }, { passive: true });
+
+      window.addEventListener('hashchange', () => {
+        goToSlide(parseHashIndex(), { updateHash: false });
+      });
+
+      // Init
+      buildOverview();
+      const initialIndex = parseHashIndex();
+      currentIndex = initialIndex;
+      slides.forEach((s, i) => s.classList.toggle('is-active', i === currentIndex));
+      progressFill.style.width = `${((currentIndex + 1) / total) * 100}%`;
+      slideCounter.textContent = `${pad2(currentIndex + 1)} / ${pad2(total)}`;
+      prevBtn.disabled = currentIndex === 0;
+      nextBtn.disabled = currentIndex === total - 1;
+      syncOverviewHighlight();
+    })();
+  </script>
+</body>
+</html>
